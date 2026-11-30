@@ -27,6 +27,15 @@ datastore = { module = "androidx.datastore:datastore-preferences", version = "1.
 core-ktx = { module = "androidx.core:core-ktx", version = "1.15.0" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version = "2.10.0" }
 
+robolectric = { module = "org.robolectric:robolectric", version = "4.14.1" }
+junit4 = { module = "junit:junit", version = "4.13.2" }
+androidx-test-core = { module = "androidx.test:core-ktx", version = "1.6.1" }
+androidx-test-ext = { module = "androidx.test.ext:junit-ktx", version = "1.2.1" }
+compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+compose-tooling = { module = "androidx.compose.ui:ui-tooling" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

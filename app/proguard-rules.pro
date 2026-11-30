@@ -1,0 +1,5 @@
+-keep class org.bouncycastle.crypto.signers.Ed25519Signer { *; }
+-keep class org.bouncycastle.crypto.params.Ed25519** { *; }
+-keepclassmembers class app.nfcfocus.core.** { *** Companion; }
+-keepclasseswithmembers class app.nfcfocus.core.** { kotlinx.serialization.KSerializer serializer(...); }
+-dontwarn org.bouncycastle.**

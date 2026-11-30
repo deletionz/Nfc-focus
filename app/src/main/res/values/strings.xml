@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">NFC Focus</string>
+    <string name="accessibility_label">NFC Focus Sperre</string>
+    <string name="accessibility_description">NFC Focus erkennt über diesen Dienst ausschließlich, welche App gerade im Vordergrund geöffnet wird, um von dir gesperrte Apps zu blockieren. Es werden keine Bildschirminhalte gelesen, keine Eingaben erfasst und keine Daten das Gerät verlassen.</string>
+</resources>

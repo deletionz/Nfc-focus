@@ -50,13 +50,15 @@ sealed interface Decision {
  * Reine Zustandsmaschine: (State, Event, now) -> Outcome. Keine Android-Abhängigkeiten.
  */
 class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
+    companion object { const val LOCKED_EDIT = "Während einer Sperre kann der Schutz nicht gelockert werden" }
 
     fun reduce(state: EngineState, event: Event, now: Long): Outcome {
         val s = rollOver(state, now)
         return when (event) {
             is Event.TagScanned -> onTag(s, event.tagId, now)
             is Event.PairTag -> onPair(s, event, now)
-            is Event.UnpairTag -> Outcome(s.copy(
+            is Event.UnpairTag -> if (s.profiles.any { event.tagId in it.tagIds && isEffectivelyLocked(s, it, now) })
+                Outcome(s, listOf(Effect.Error(LOCKED_EDIT))) else Outcome(s.copy(
                 tags = s.tags.filterNot { it.id == event.tagId },
                 profiles = s.profiles.map { it.copy(tagIds = it.tagIds - event.tagId) },
             ))
@@ -83,7 +85,11 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
                 else Outcome(s.copy(stats = s.stats.copy(bypassDays = s.stats.bypassDays + date(now))))
             }
             is Event.UpsertProfile -> {
-                val exists = s.profiles.any { it.id == event.profile.id }
+                val old = s.profile(event.profile.id)
+                if (old != null && isEffectivelyLocked(s, old, now) && loosens(old, event.profile)) {
+                    return Outcome(s, listOf(Effect.Error(LOCKED_EDIT)))
+                }
+                val exists = old != null
                 Outcome(s.copy(profiles = if (exists) s.profiles.map { if (it.id == event.profile.id) event.profile else it }
                 else s.profiles + event.profile))
             }
@@ -93,7 +99,11 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
                     Outcome(s, listOf(Effect.Error("Gesperrtes Profil kann nicht gelöscht werden")))
                 else Outcome(s.copy(profiles = s.profiles.filterNot { it.id == event.profileId }, runtime = s.runtime - event.profileId))
             }
-            is Event.UpdateSettings -> Outcome(s.copy(settings = event.settings))
+            is Event.UpdateSettings -> {
+                val anyLocked = s.profiles.any { isEffectivelyLocked(s, it, now) }
+                if (anyLocked && loosens(s.settings, event.settings)) Outcome(s, listOf(Effect.Error(LOCKED_EDIT)))
+                else Outcome(s.copy(settings = event.settings))
+            }
         }
     }
 
@@ -174,6 +184,22 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
             }
         }
         return best
+    }
+
+    /** Würde die Änderung den Schutz abschwächen? Während einer Sperre nur Verschärfungen erlaubt. */
+    private fun loosens(old: Profile, new: Profile): Boolean =
+        !new.blockedPackages.containsAll(old.blockedPackages) ||
+            !new.blockedDomains.containsAll(old.blockedDomains) ||
+            !new.schedules.containsAll(old.schedules.filter { it.enabled }) ||
+            old.dailyLimitsMinutes.any { (pkg, lim) -> (new.dailyLimitsMinutes[pkg] ?: Int.MAX_VALUE) > lim } ||
+            !new.tagIds.containsAll(old.tagIds)
+
+    private fun loosens(old: Settings, new: Settings): Boolean {
+        val of = old.features; val nf = new.features
+        return new.emergencyUnlocksPerMonth > old.emergencyUnlocksPerMonth ||
+            (of.schedules && !nf.schedules) || (of.dailyLimits && !nf.dailyLimits) ||
+            (of.websiteBlocking && !nf.websiteBlocking) ||
+            (old.requireSignedTags && !new.requireSignedTags)
     }
 
     // ---------------- Handler ----------------

@@ -1,0 +1,34 @@
+package app.nfcfocus.data
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.nfc.NfcAdapter
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.TextUtils
+import app.nfcfocus.block.BlockerService
+
+object Permissions {
+    fun accessibilityEnabled(ctx: Context): Boolean {
+        val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val me = ComponentName(ctx, BlockerService::class.java)
+        val splitter = TextUtils.SimpleStringSplitter(':').apply { setString(enabled) }
+        return splitter.any { ComponentName.unflattenFromString(it) == me }
+    }
+
+    fun nfcEnabled(ctx: Context) = NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true
+    fun nfcAvailable(ctx: Context) = NfcAdapter.getDefaultAdapter(ctx) != null
+
+    fun batteryUnrestricted(ctx: Context) =
+        ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
+
+    fun accessibilitySettings() = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    fun nfcSettings() = Intent(Settings.ACTION_NFC_SETTINGS)
+    fun appDetails(ctx: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+
+    @android.annotation.SuppressLint("BatteryLife")
+    fun batterySettings(ctx: Context) =
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
+}

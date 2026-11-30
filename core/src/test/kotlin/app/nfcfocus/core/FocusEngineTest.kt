@@ -205,4 +205,22 @@ class FocusEngineTest {
         org.junit.jupiter.api.assertThrows<IllegalArgumentException> { Schedule("x", setOf(8), 0, 1) }
         org.junit.jupiter.api.assertThrows<IllegalArgumentException> { Schedule("x", setOf(1), 0, 1440) }
     }
+
+    @Test fun `waehrend Sperre nur verschaerfen`() {
+        val locked = base(features = FeatureFlags(dailyLimits = true), limits = mapOf("x" to 30)).on(Event.TagScanned(TAG)).state
+        val p = locked.profile("default")!!
+        val err = listOf(Effect.Error(FocusEngine.LOCKED_EDIT))
+        assertEquals(err, locked.on(Event.UpsertProfile(p.copy(blockedPackages = emptySet()))).effects)
+        assertEquals(err, locked.on(Event.UpsertProfile(p.copy(dailyLimitsMinutes = mapOf("x" to 60)))).effects)
+        assertEquals(err, locked.on(Event.UpsertProfile(p.copy(dailyLimitsMinutes = emptyMap()))).effects)
+        assertEquals(err, locked.on(Event.UnpairTag(TAG)).effects)
+        assertEquals(err, locked.on(Event.UpdateSettings(locked.settings.copy(emergencyUnlocksPerMonth = 99))).effects)
+        // Verschärfen geht
+        val more = locked.on(Event.UpsertProfile(p.copy(blockedPackages = p.blockedPackages + "com.tiktok", dailyLimitsMinutes = mapOf("x" to 10))))
+        assertTrue(more.effects.isEmpty())
+        assertTrue(engine.decide(more.state, "com.tiktok", now) is Decision.Block)
+        // Entsperrt -> lockern erlaubt
+        val unlocked = more.state.on(Event.TagScanned(TAG)).state
+        assertTrue(unlocked.on(Event.UpsertProfile(p.copy(blockedPackages = emptySet()))).effects.isEmpty())
+    }
 }

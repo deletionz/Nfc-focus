@@ -1,0 +1,97 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+/** Öffentlicher DEV-Key (dev-keys/DEV-ONLY.privkey). Release braucht nfcfocus.tagPublicKey. */
+val devTagPublicKey = "F24A0A66BE526888EF32CDE5429E7D7C9631FF7965ADD06216F85C9F033646F7"
+val releaseTagPublicKey: String? = providers.gradleProperty("nfcfocus.tagPublicKey").orNull
+
+android {
+    namespace = "app.nfcfocus"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "app.nfcfocus"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("String", "TAG_PUBLIC_KEY", "\"$devTagPublicKey\"")
+        }
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("String", "TAG_PUBLIC_KEY", "\"${releaseTagPublicKey ?: ""}\"")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric lädt android-all zur Laufzeit; Maven Central drosselt (429) -> Google-Mirror
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "gcs-central")
+            it.maxHeapSize = "2g"
+        }
+    }
+    packaging { resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF") }
+}
+
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
+// Release niemals mit DEV-Key oder ohne Key bauen
+tasks.configureEach {
+    if (name == "assembleRelease" || name == "bundleRelease") {
+        doFirst {
+            val k = releaseTagPublicKey
+            require(!k.isNullOrBlank() && k.length == 64 && !k.equals(devTagPublicKey, true)) {
+                "nfcfocus.tagPublicKey fehlt/ungültig – siehe dev-keys/README.md"
+            }
+        }
+    }
+}
+
+// Unit-Tests laufen gegen den Debug-Build (DEV-Key)
+tasks.matching { it.name == "testReleaseUnitTest" }.configureEach { enabled = false }
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.core.ktx)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.lifecycle.viewmodel)
+    implementation(libs.coroutines.android)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.icons)
+    implementation(libs.compose.tooling.preview)
+    debugImplementation(libs.compose.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext)
+    testImplementation(libs.coroutines.test)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test)
+}

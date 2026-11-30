@@ -1,0 +1,245 @@
+package app.nfcfocus.ui
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import app.nfcfocus.core.Effect
+import app.nfcfocus.core.Event
+import app.nfcfocus.core.LockReason
+import app.nfcfocus.data.Permissions
+import app.nfcfocus.focusApp
+import app.nfcfocus.nfc.PairingRequest
+import kotlinx.coroutines.delay
+
+@Composable
+fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.focusApp
+    val repo = app.repo
+    val state by repo.state.collectAsState()
+    val pairing by app.tags.pairing.collectAsState()
+    // Minütlich neu rendern (Timer/Zeitpläne)
+    var now by remember { mutableLongStateOf(repo.now()) }
+    LaunchedEffect(Unit) { while (true) { delay(15_000); now = repo.now(); repo.dispatch(Event.Tick) } }
+    LaunchedEffect(resumeTick) { now = repo.now() }
+    var timerDialog by remember { mutableStateOf(false) }
+    var pairDialog by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    LazyColumn(modifier.padding(horizontal = 16.dp).testTag("home"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Spacer(Modifier.padding(top = 8.dp)); Text("NFC Focus", style = MaterialTheme.typography.headlineMedium) }
+
+        item(key = "setup-$resumeTick") { SetupCard(ctx, state.profiles.any { it.blockedPackages.isNotEmpty() }, state.tags.isNotEmpty()) }
+
+        items(state.profiles.size) { i ->
+            val p = state.profiles[i]
+            val status = repo.engine.lockStatus(state, p, now)
+            Card(Modifier.fillMaxWidth().testTag("status_${p.id}")) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (status != null) Icons.Filled.Lock else Icons.Filled.LockOpen, null,
+                            tint = if (status != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(8.dp))
+                        Text(p.name, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        when (status?.reason) {
+                            null -> "Entsperrt · ${p.blockedPackages.size} Apps in der Sperrliste"
+                            LockReason.TAG -> "Gesperrt per Tag"
+                            LockReason.TIMER -> "Gesperrt bis ${formatTime(status.until, now)}"
+                            LockReason.SCHEDULE -> "Zeitplan aktiv bis ${formatTime(status.until, now)}"
+                            LockReason.DAILY_LIMIT -> "Tageslimit erreicht"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (status == null && state.settings.features.timerLock) {
+                        Spacer(Modifier.padding(top = 8.dp))
+                        OutlinedButton(onClick = { timerDialog = true }) { Text("Timer-Sperre starten") }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Nfc, null); Spacer(Modifier.width(8.dp))
+                        Text("Tags", style = MaterialTheme.typography.titleMedium)
+                    }
+                    if (state.tags.isEmpty()) Text("Noch kein Tag gekoppelt.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.tags.forEach { t ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${t.label}  ·  #${t.serial ?: "–"}", Modifier.weight(1f))
+                            TextButton(onClick = {
+                                val out = repo.dispatch(Event.UnpairTag(t.id))
+                                message = out.effects.filterIsInstance<Effect.Error>().firstOrNull()?.message
+                            }) { Text("Entfernen") }
+                        }
+                    }
+                    Spacer(Modifier.padding(top = 8.dp))
+                    if (pairing != null) {
+                        Text("Halte jetzt den Tag ans Handy …", color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { app.tags.cancelPairing() }) { Text("Abbrechen") }
+                    } else {
+                        Button(onClick = { pairDialog = true }, modifier = Modifier.testTag("pair")) { Text("Tag koppeln") }
+                    }
+                }
+            }
+        }
+
+        if (state.settings.features.stats) item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Statistik", style = MaterialTheme.typography.titleMedium)
+                    val streak = repo.engine.currentStreak(state, now)
+                    val today = java.time.LocalDate.now().toString()
+                    val focusMin = state.stats.sessions.sumOf { it.end - it.start } / 60_000
+                    Text("🔥 Streak: $streak Tage")
+                    Text("Abgewehrte Öffnungen heute: ${state.stats.blockedAttempts[today] ?: 0}")
+                    Text("Fokuszeit gesamt: ${focusMin / 60} h ${focusMin % 60} min")
+                    Text("Notfall-Entsperrungen übrig: ${repo.engine.emergencyRemaining(state, now)}")
+                }
+            }
+        }
+        item { Spacer(Modifier.padding(bottom = 16.dp)) }
+    }
+
+    if (timerDialog) TimerDialog(
+        onDismiss = { timerDialog = false },
+        onStart = { min ->
+            timerDialog = false
+            val out = repo.dispatch(Event.StartTimer(state.profiles.first().id, min))
+            message = out.effects.filterIsInstance<Effect.Error>().firstOrNull()?.message
+        },
+    )
+    if (pairDialog) PairDialog(
+        profiles = state.profiles.map { it.id to it.name },
+        defaultLabel = "Tag ${state.tags.size + 1}",
+        onDismiss = { pairDialog = false },
+        onPair = { pid, label -> pairDialog = false; app.tags.startPairing(PairingRequest(pid, label)) },
+    )
+    message?.let { m ->
+        AlertDialog(onDismissRequest = { message = null }, confirmButton = { TextButton({ message = null }) { Text("OK") } },
+            text = { Text(m) })
+    }
+}
+
+@Composable
+private fun SetupCard(ctx: Context, hasApps: Boolean, hasTag: Boolean) {
+    val steps = listOf(
+        Triple("NFC einschalten", Permissions.nfcEnabled(ctx), Permissions.nfcSettings()),
+        Triple("Sperrdienst (Bedienungshilfe) aktivieren", Permissions.accessibilityEnabled(ctx), Permissions.accessibilitySettings()),
+        Triple("Akku: „Nicht eingeschränkt“", Permissions.batteryUnrestricted(ctx), Permissions.batterySettings(ctx)),
+        Triple("Apps zum Sperren auswählen", hasApps, null),
+        Triple("Tag koppeln", hasTag, null),
+    )
+    if (steps.all { it.second }) return
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.testTag("setup")) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Einrichtung", style = MaterialTheme.typography.titleMedium)
+            steps.forEach { (label, done, intent) ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Icon(if (done) Icons.Filled.CheckCircle else Icons.Filled.Warning, null,
+                        tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, Modifier.weight(1f))
+                    if (!done && intent != null) TextButton(onClick = { open(ctx, intent) }) { Text("Öffnen") }
+                }
+            }
+            if (!Permissions.accessibilityEnabled(ctx)) {
+                Text(
+                    "Schalter ausgegraut? App-Info öffnen → ⋮ oben rechts → „Eingeschränkte Einstellungen zulassen“, dann erneut versuchen.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = { open(ctx, Permissions.appDetails(ctx)) }) { Text("App-Info öffnen") }
+            }
+        }
+    }
+}
+
+private fun open(ctx: Context, i: Intent) = runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
+@Composable
+private fun TimerDialog(onDismiss: () -> Unit, onStart: (Int) -> Unit) {
+    val options = listOf(15, 30, 60, 120, 240, 480)
+    var sel by remember { mutableStateOf(60) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Timer-Sperre") },
+        text = {
+            Column {
+                Text("Früher entsperren geht nur mit dem Tag oder einer Notfall-Entsperrung.")
+                Spacer(Modifier.padding(top = 8.dp))
+                options.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { m ->
+                            FilterChip(selected = sel == m, onClick = { sel = m },
+                                label = { Text(if (m < 60) "$m min" else "${m / 60} h") })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onStart(sel) }) { Text("Starten") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
+private fun PairDialog(profiles: List<Pair<String, String>>, defaultLabel: String, onDismiss: () -> Unit, onPair: (String, String) -> Unit) {
+    var label by remember { mutableStateOf(defaultLabel) }
+    var profile by remember { mutableStateOf(profiles.first().first) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tag koppeln") },
+        text = {
+            Column {
+                OutlinedTextField(label, { label = it.take(30) }, label = { Text("Name, z. B. Schreibtisch") }, singleLine = true)
+                if (profiles.size > 1) {
+                    Spacer(Modifier.padding(top = 8.dp)); Text("Profil:")
+                    profiles.forEach { (id, name) -> FilterChip(selected = profile == id, onClick = { profile = id }, label = { Text(name) }) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPair(profile, label.ifBlank { defaultLabel }) }) { Text("Weiter") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
