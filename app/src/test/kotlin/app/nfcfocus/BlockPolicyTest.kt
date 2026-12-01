@@ -99,4 +99,38 @@ class BlockPolicyTest {
         assertEquals(true, hb.wasInterrupted(10_600_000, 5_000_000))   // 10 min weg, Gerät lief -> Umgehung
         assertEquals(false, hb.wasInterrupted(10_600_000, 300_000))    // 10 min weg, aber Neustart vor 5 min
     }
+
+    @Test fun `achtsamkeits-pause nur beim oeffnen, nie mitten in der app`() {
+        val YT = "com.google.android.youtube"
+        val p = repo.state.value.profiles.first()
+        repo.dispatch(Event.UpdateSettings(repo.state.value.settings.copy(
+            features = repo.state.value.settings.features.copy(mindfulPause = true))))
+        repo.dispatch(Event.UpsertProfile(repo.state.value.profiles.first().copy(mindfulPausePackages = setOf(YT))))
+
+        policy.onForeground(YT)
+        assertEquals("Pause beim Öffnen", 1, blocked.size)
+        repo.dispatch(Event.PausePassed(YT)) // "Trotzdem öffnen"
+        policy.onForeground("app.nfcfocus.debug") // Overlay-Fenster
+        policy.onForeground(YT)
+        assertEquals("nach Bestätigen keine zweite Pause", 1, blocked.size)
+
+        // 10 Minuten in der App bleiben (Freigabe 5 min abgelaufen): Rechecks + In-App-Fenster
+        repeat(40) { clock.advance(15_000); policy.recheck() }
+        policy.onForeground(YT); policy.onForeground("com.samsung.android.honeyboard"); policy.onForeground(YT)
+        assertEquals("keine Pause mitten in der Nutzung", 1, blocked.size)
+
+        // App verlassen und später wieder öffnen -> Pause
+        policy.onForeground("com.sec.android.app.launcher")
+        policy.onForeground(YT)
+        assertEquals("erneutes Öffnen nach Ablauf -> Pause", 2, blocked.size)
+        assertTrue(blocked.last().second is app.nfcfocus.core.Decision.Pause)
+    }
+
+    @Test fun `sperre greift weiterhin mitten in der app`() {
+        policy.onForeground(IG)
+        assertTrue(blocked.isEmpty())
+        repo.dispatch(Event.StartTimer(repo.state.value.profiles.first().id, 30)) // Zeitplan/Timer beginnt
+        policy.recheck()
+        assertEquals(IG, blocked.single().first)
+    }
 }

@@ -126,24 +126,29 @@ class BlockPolicy(
 ) {
     private var current: String? = null
     private var since: Long = 0
+    /** Zuletzt gesehene "echte" App – nur ein Wechsel hierher ist ein Öffnen (für die Achtsamkeits-Pause). */
+    private var lastApp: String? = null
 
     fun onForeground(pkg: String) {
         // Overlays (Tastatur, Benachrichtigungsleiste): App im Hintergrund bleibt "aktuell"
         if (pkg in TRANSIENT) return
         if (pkg.startsWith(ownPackage)) { flush(null); return }
+        val opened = pkg != lastApp
+        lastApp = pkg
         if (pkg != current) flush(pkg)
-        evaluate(pkg)
+        evaluate(pkg, allowPause = opened)
     }
 
-    fun onScreenOff() = flush(null)
+    fun onScreenOff() { flush(null); lastApp = null }
 
+    /** Periodische Prüfung: Sperren greifen auch mitten in der App (Timer/Zeitplan beginnt), die Pause nie. */
     fun recheck() {
         val pkg = current ?: return
         flush(pkg)
-        evaluate(pkg)
+        evaluate(pkg, allowPause = false)
     }
 
-    private fun evaluate(pkg: String) {
+    private fun evaluate(pkg: String, allowPause: Boolean) {
         repo.dispatch(Event.Tick)
         when (val d = repo.decide(pkg)) {
             Decision.Allow -> Unit
@@ -152,7 +157,8 @@ class BlockPolicy(
                 flush(null)
                 block(pkg, d)
             }
-            is Decision.Pause -> { flush(null); block(pkg, d) }
+            // Pause nur beim Öffnen der App – nie mitten in der Nutzung
+            is Decision.Pause -> if (allowPause) { flush(null); block(pkg, d) }
         }
     }
 
