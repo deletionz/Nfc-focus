@@ -38,8 +38,13 @@ fun MainScreen(resumeTick: Int) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val result by app.tags.lastResult.collectAsState()
+    val appState by app.repo.state.collectAsState()
     LaunchedEffect(result) {
         result?.let { snackbar.showSnackbar(it.message); app.tags.clearResult() }
+    }
+    if (!appState.settings.onboardingDone) {
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad -> OnboardingScreen(resumeTick, Modifier.padding(pad)) }
+        return
     }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },

@@ -52,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AppsScreen(modifier: Modifier) {
+fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
     val ctx = LocalContext.current
     val repo = ctx.focusApp.repo
     val state by repo.state.collectAsState()
@@ -65,9 +65,11 @@ fun AppsScreen(modifier: Modifier) {
     var options by remember { mutableStateOf<AppEntry?>(null) }
 
     Column(modifier.padding(horizontal = 16.dp)) {
-        Spacer(Modifier.padding(top = 8.dp))
-        Text("Apps sperren", style = MaterialTheme.typography.headlineMedium)
-        picker()
+        if (!embedded) {
+            Spacer(Modifier.padding(top = 8.dp))
+            Text("Apps sperren", style = MaterialTheme.typography.headlineMedium)
+            picker()
+        }
         if (locked) Text("Profil ist gesperrt – Apps können nur hinzugefügt werden.", color = MaterialTheme.colorScheme.error)
         OutlinedTextField(query, { query = it }, label = { Text("Suchen") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))

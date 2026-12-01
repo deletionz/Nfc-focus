@@ -27,6 +27,8 @@ data class Settings(
     /** Wie lange eine bestandene Achtsamkeits-Pause gilt. */
     val mindfulPauseGraceMinutes: Int = 5,
     val features: FeatureFlags = FeatureFlags(),
+    /** Geführte Ersteinrichtung abgeschlossen oder übersprungen. */
+    val onboardingDone: Boolean = false,
 )
 
 /**
