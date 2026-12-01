@@ -84,11 +84,25 @@ class BlockOverlayTest {
     }
 
     @Test fun `overlay laesst status- und navigationsleiste frei`() {
+        val dm = ctx.resources.displayMetrics
+        val f = overlay.contentFrame()
         val lp = overlay.layoutParams()
-        val bars = android.view.WindowInsets.Type.systemBars()
-        assertEquals(bars, lp.fitInsetsTypes and bars)
+        assertTrue("Rahmen muss innerhalb des Displays liegen: $f", f.y >= 0 && f.y + f.height <= dm.heightPixels)
+        assertTrue("Breite: $f", f.width in 1..dm.widthPixels)
+        assertEquals(f.height, lp.height); assertEquals(f.y, lp.y); assertEquals(f.width, lp.width)
         assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-        assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+    }
+
+    @Test fun `rahmen spart echte leisten aus`() {
+        // S24 hochkant: Statusleiste 80 px, 3-Tasten-Navigation 130 px
+        assertEquals(BlockOverlay.Frame(0, 80, 1080, 2340 - 80 - 130), BlockOverlay.frameFrom(1080, 2340, 0, 80, 0, 130))
+        // Querformat: Navigationsleiste rechts
+        assertEquals(BlockOverlay.Frame(0, 60, 2340 - 130, 1080 - 60), BlockOverlay.frameFrom(2340, 1080, 0, 60, 130, 0))
+        // Gestensteuerung: schmale Leiste
+        assertEquals(BlockOverlay.Frame(0, 80, 1080, 2340 - 80 - 48), BlockOverlay.frameFrom(1080, 2340, 0, 80, 0, 48))
+        // Unplausibel -> Fallback
+        assertEquals(null, BlockOverlay.frameFrom(0, 0, 0, 0, 0, 0))
+        assertEquals(null, BlockOverlay.frameFrom(100, 100, 0, 80, 0, 80))
     }
 
     @Test fun `hinweistext passend zur situation`() {

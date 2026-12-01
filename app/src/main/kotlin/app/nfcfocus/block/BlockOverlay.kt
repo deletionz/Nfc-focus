@@ -118,24 +118,42 @@ class BlockOverlay(
         }
     }
 
+    /** Bildschirmbereich ohne Status-/Navigationsleiste und Kamera-Aussparung. */
+    data class Frame(val x: Int, val y: Int, val width: Int, val height: Int)
+
+    @androidx.annotation.VisibleForTesting
+    internal fun contentFrame(): Frame {
+        if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+            val m = wm.currentWindowMetrics
+            val t = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+            val i = m.windowInsets.getInsetsIgnoringVisibility(t)
+            frameFrom(m.bounds.width(), m.bounds.height(), i.left, i.top, i.right, i.bottom)?.let { return it }
+        }
+        // Fallback: Systemmaße
+        val res = ctx.resources
+        fun dim(name: String): Int {
+            val id = res.getIdentifier(name, "dimen", "android")
+            return if (id > 0) res.getDimensionPixelSize(id) else 0
+        }
+        val dm = res.displayMetrics
+        val status = dim("status_bar_height")
+        val nav = dim("navigation_bar_height")
+        return Frame(0, status, dm.widthPixels, dm.heightPixels - status - nav)
+    }
+
     /**
-     * Vollbild OHNE Status- und Navigationsleiste: Home/Übersicht/Zurück bleiben immer bedienbar
+     * Fenster exakt im Inhaltsbereich: Status- und Navigationsleiste bleiben frei und bedienbar
      * (nie ohne Ausweg einsperren). Die gesperrte App bleibt trotzdem komplett verdeckt.
      */
     @androidx.annotation.VisibleForTesting
-    internal fun layoutParams() = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, windowType,
-        0, PixelFormat.OPAQUE,
-    ).apply {
-        gravity = Gravity.TOP or Gravity.START
-        title = WINDOW_TITLE
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            fitInsetsTypes = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
-        } else {
-            // Ältere Android-Versionen: Navigationsleiste per Höhe aussparen
-            val navId = ctx.resources.getIdentifier("navigation_bar_height", "dimen", "android")
-            val nav = if (navId > 0) ctx.resources.getDimensionPixelSize(navId) else 0
-            height = ctx.resources.displayMetrics.heightPixels - nav
+    internal fun layoutParams(): WindowManager.LayoutParams {
+        val f = contentFrame()
+        return WindowManager.LayoutParams(f.width, f.height, windowType,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = f.x; y = f.y
+            title = WINDOW_TITLE
+            if (android.os.Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0 // Rahmen ist bereits explizit gesetzt
         }
     }
 
@@ -151,6 +169,12 @@ class BlockOverlay(
     fun destroy() { hide(); scope.cancel() }
 
     companion object {
+        /** Inhaltsbereich aus Displaygröße und Leisten-Insets; null bei unplausiblen Werten. */
+        fun frameFrom(w: Int, h: Int, left: Int, top: Int, right: Int, bottom: Int): Frame? {
+            val fw = w - left - right; val fh = h - top - bottom
+            return if (w <= 0 || h <= 0 || fw <= 0 || fh <= 0) null else Frame(left, top, fw, fh)
+        }
+
         private const val TAG = "BlockOverlay"
         const val WINDOW_TITLE = "NfcFocusBlockOverlay"
     }
