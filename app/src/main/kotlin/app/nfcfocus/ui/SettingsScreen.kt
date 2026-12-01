@@ -46,7 +46,7 @@ private val FLAGS = listOf(
     Flag("Website-Blocking", "Kommt in einer späteren Version", { it.websiteBlocking }, { f, v -> f.copy(websiteBlocking = v) }, ready = false),
     Flag("Graustufen", "Display wird während der Sperre grau (einmalige Freigabe per PC nötig)", { it.grayscale }, { f, v -> f.copy(grayscale = v) }),
     Flag("Benachrichtigungs-Stille", "Benachrichtigungen gesperrter Apps kommen erst nach der Sperre", { it.notificationSilence }, { f, v -> f.copy(notificationSilence = v) }),
-    Flag("Minimal-Modus", "Kommt in einer späteren Version", { it.minimalMode }, { f, v -> f.copy(minimalMode = v) }, ready = false),
+    Flag("Minimal-Modus", "Während der Sperre alles sperren außer erlaubten Apps (Einstellung im Apps-Tab)", { it.minimalMode }, { f, v -> f.copy(minimalMode = v) }),
 )
 
 @Composable

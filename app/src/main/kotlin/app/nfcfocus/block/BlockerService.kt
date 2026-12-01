@@ -53,7 +53,8 @@ class BlockerService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlay = BlockOverlay(this, focusApp.repo, goHome = { performGlobalAction(GLOBAL_ACTION_HOME) })
-        policy = BlockPolicy(focusApp.repo, packageName, ::launchBlockScreen)
+        val filter = app.nfcfocus.data.AppFilter(this)
+        policy = BlockPolicy(focusApp.repo, packageName, ::launchBlockScreen, filter::isBlockable)
         heartbeat = Heartbeat(getSharedPreferences("heartbeat", MODE_PRIVATE))
         // Lücke seit letztem Lebenszeichen ohne Geräte-Neustart = Dienst wurde gestoppt (z.B. "Stoppen erzwingen")
         if (heartbeat.wasInterrupted(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())) {
@@ -138,6 +139,8 @@ class BlockPolicy(
     private val repo: StateRepository,
     private val ownPackage: String,
     private val block: (String, Decision) -> Unit,
+    /** false für Startbildschirm, Telefon, Einstellungen, Systemdialoge … (siehe AppFilter) */
+    private val isBlockable: (String) -> Boolean = { true },
 ) {
     private var current: String? = null
     private var since: Long = 0
@@ -147,6 +150,7 @@ class BlockPolicy(
         if (pkg in TRANSIENT) return
         if (pkg.startsWith(ownPackage)) { flush(null); return }
         if (pkg != current) flush(pkg)
+        if (!isBlockable(pkg)) return
         evaluate(pkg)
     }
 
@@ -155,6 +159,7 @@ class BlockPolicy(
     fun recheck() {
         val pkg = current ?: return
         flush(pkg)
+        if (!isBlockable(pkg)) return
         evaluate(pkg)
     }
 

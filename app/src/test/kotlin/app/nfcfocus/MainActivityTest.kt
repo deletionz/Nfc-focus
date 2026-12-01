@@ -87,4 +87,20 @@ class MainActivityTest {
         assertEquals(app.nfcfocus.ui.OnboardingStep.APPS, app.nfcfocus.ui.firstOpenStep(true, true, true, false))
         assertEquals(app.nfcfocus.ui.OnboardingStep.TAG, app.nfcfocus.ui.firstOpenStep(true, true, true, true))
     }
+
+    @Test fun `minimal-modus umschalter im apps-tab`() {
+        skipOnboarding()
+        val focus = androidx.test.core.app.ApplicationProvider.getApplicationContext<FocusApp>()
+        rule.onNodeWithTag("tab_1").performClick()
+        rule.onNodeWithTag("mode_minimal").assertDoesNotExist() // Feature aus -> kein Umschalter
+        rule.runOnIdle {
+            val st = focus.repo.state.value.settings
+            focus.repo.dispatch(app.nfcfocus.core.Event.UpdateSettings(st.copy(features = st.features.copy(minimalMode = true))))
+        }
+        rule.onNodeWithTag("mode_minimal").performClick()
+        rule.onNodeWithText("Minimal-Modus: Während der Sperre ist ALLES gesperrt", substring = true).assertIsDisplayed()
+        rule.runOnIdle { assertEquals(true, focus.repo.state.value.profiles.first().minimalMode) }
+        rule.onNodeWithTag("mode_list").performClick()
+        rule.runOnIdle { assertEquals(false, focus.repo.state.value.profiles.first().minimalMode) }
+    }
 }

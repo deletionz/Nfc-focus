@@ -252,4 +252,45 @@ class FocusEngineTest {
         assertEquals(true, engine.shouldGrayscale(timer, now + 9 * MIN))
         assertEquals(false, engine.shouldGrayscale(timer, now + 10 * MIN))
     }
+
+    @Test fun `minimal-modus sperrt alles ausser erlaubten`() {
+        val f = FeatureFlags(minimalMode = true)
+        var s = base(features = f)
+        val p = s.profile("default")!!
+        s = s.on(Event.UpsertProfile(p.copy(minimalMode = true, allowedPackages = setOf("com.google.android.apps.maps")))).state
+        assertEquals(Decision.Allow, engine.decide(s, "com.tiktok", now)) // entsperrt: alles frei
+        val locked = s.on(Event.TagScanned(TAG)).state
+        assertTrue(engine.decide(locked, "com.tiktok", now) is Decision.Block)
+        assertTrue(engine.decide(locked, IG, now) is Decision.Block)
+        assertEquals(Decision.Allow, engine.decide(locked, "com.google.android.apps.maps", now))
+        // Feature global aus -> Profil fällt auf normale Sperrliste zurück
+        val featOff = s.copy(settings = s.settings.copy(features = FeatureFlags())).on(Event.TagScanned(TAG)).state
+        assertEquals(Decision.Allow, engine.decide(featOff, "com.tiktok", now))
+        assertTrue(engine.decide(featOff, IG, now) is Decision.Block)
+    }
+
+    @Test fun `minimal-modus nicht lockerbar waehrend sperre`() {
+        var s = base(features = FeatureFlags(minimalMode = true))
+        val p0 = s.profile("default")!!
+        s = s.on(Event.UpsertProfile(p0.copy(minimalMode = true, allowedPackages = setOf("maps")))).state
+        val locked = s.on(Event.TagScanned(TAG)).state
+        val p = locked.profile("default")!!
+        val err = listOf(Effect.Error(FocusEngine.LOCKED_EDIT))
+        assertEquals(err, locked.on(Event.UpsertProfile(p.copy(minimalMode = false))).effects)
+        assertEquals(err, locked.on(Event.UpsertProfile(p.copy(allowedPackages = setOf("maps", "com.tiktok")))).effects)
+        assertEquals(err, locked.on(Event.UpdateSettings(locked.settings.copy(features = FeatureFlags()))).effects)
+        // Weniger erlauben = verschärfen -> ok
+        assertTrue(locked.on(Event.UpsertProfile(p.copy(allowedPackages = emptySet()))).effects.isEmpty())
+        // Minimal-Modus einschalten während Sperre = verschärfen -> ok
+        val normal = base().on(Event.TagScanned(TAG)).state
+        assertTrue(normal.on(Event.UpsertProfile(normal.profile("default")!!.copy(minimalMode = true))).effects.isEmpty())
+    }
+
+    @Test fun `stille gilt auch im minimal-modus`() {
+        var s = base(features = FeatureFlags(minimalMode = true, notificationSilence = true))
+        s = s.on(Event.UpsertProfile(s.profile("default")!!.copy(minimalMode = true, allowedPackages = setOf("com.whatsapp")))).state
+        val locked = s.on(Event.TagScanned(TAG)).state
+        assertEquals(now + FocusEngine.SILENCE_CHUNK_MS, engine.silenceUntil(locked, "com.tiktok", now))
+        assertNull(engine.silenceUntil(locked, "com.whatsapp", now))
+    }
 }

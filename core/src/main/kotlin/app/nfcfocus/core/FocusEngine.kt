@@ -130,8 +130,9 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
 
     fun decide(state: EngineState, pkg: String, now: Long): Decision {
         val s = rollOver(state, now)
+        val minimal = s.settings.features.minimalMode
         for (p in s.profiles) {
-            if (pkg in p.blockedPackages) {
+            if (p.covers(pkg, minimal)) {
                 lockStatus(s, p, now)?.let { return Decision.Block(p.id, it.reason, it.until) }
             }
         }
@@ -159,7 +160,7 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         if (!state.settings.features.notificationSilence) return null
         var until: Long? = null
         for (p in state.profiles) {
-            if (pkg !in p.blockedPackages) continue
+            if (!p.covers(pkg, state.settings.features.minimalMode)) continue
             val st = lockStatus(state, p, now) ?: continue
             val end = st.until ?: (now + SILENCE_CHUNK_MS)
             until = maxOf(until ?: end, end)
@@ -216,13 +217,16 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
             !new.blockedDomains.containsAll(old.blockedDomains) ||
             !new.schedules.containsAll(old.schedules.filter { it.enabled }) ||
             old.dailyLimitsMinutes.any { (pkg, lim) -> (new.dailyLimitsMinutes[pkg] ?: Int.MAX_VALUE) > lim } ||
-            !new.tagIds.containsAll(old.tagIds)
+            !new.tagIds.containsAll(old.tagIds) ||
+            (old.minimalMode && !new.minimalMode) ||
+            (old.minimalMode && !old.allowedPackages.containsAll(new.allowedPackages))
 
     private fun loosens(old: Settings, new: Settings): Boolean {
         val of = old.features; val nf = new.features
         return new.emergencyUnlocksPerMonth > old.emergencyUnlocksPerMonth ||
             (of.schedules && !nf.schedules) || (of.dailyLimits && !nf.dailyLimits) ||
             (of.websiteBlocking && !nf.websiteBlocking) ||
+            (of.minimalMode && !nf.minimalMode) ||
             (old.requireSignedTags && !new.requireSignedTags)
     }
 
