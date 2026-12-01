@@ -76,4 +76,20 @@ class TagProcessorTest {
         assertTrue(p.handle(uid, null) is ScanResult.Paired)
         assertTrue(p.handle(uid, null) is ScanResult.Locked)
     }
+
+    @Test fun `PC-Tool-Bytes werden von Android geparst und akzeptiert`() {
+        val (p, _) = processor()
+        // Exakt die Bytes, die tagtool in den Tag-Speicher schreibt
+        val tlv = app.nfcfocus.core.Ndef.toTlv(
+            app.nfcfocus.core.Ndef.focusTagMessage(TestUtil.devSigner.sign(uid, 99), "app.nfcfocus.debug"))
+        val ndefBytes = app.nfcfocus.core.Ndef.fromTlv(tlv)!!
+        val androidMsg = NdefMessage(ndefBytes) // Androids Parser
+        assertEquals("app.nfcfocus.debug", String(androidMsg.records[1].payload))
+        assertArrayEquals(ndefBytes, androidMsg.toByteArray())
+        // Und umgekehrt: Android-kodierte Message -> unser Codec
+        assertEquals(2, app.nfcfocus.core.Ndef.decode(message(uid).toByteArray()).size)
+        p.startPairing(PairingRequest("default", "PC"))
+        val r = p.handle(uid, androidMsg)
+        assertTrue(r.toString(), r is ScanResult.Paired)
+    }
 }
