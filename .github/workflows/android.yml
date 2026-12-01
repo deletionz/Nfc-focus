@@ -2,7 +2,7 @@ name: Build & Test
 
 on:
   push:
-    branches: [main, deps-update]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
