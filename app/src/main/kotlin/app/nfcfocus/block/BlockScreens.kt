@@ -42,6 +42,14 @@ fun reasonText(b: Decision.Block?): String = when (b?.reason) {
     null -> ""
 }
 
+/** Was der Nutzer tun kann – nur Tag erwähnen, wenn einer gekoppelt ist. */
+fun unlockHint(b: Decision.Block?, hasTag: Boolean): String = when {
+    hasTag -> "Halte deinen Tag ans Handy, um zu entsperren."
+    b?.reason == LockReason.TIMER || b?.reason == LockReason.SCHEDULE -> "Endet automatisch um ${formatTime(b.until)}."
+    b?.reason == LockReason.DAILY_LIMIT -> "Morgen ist die App wieder frei."
+    else -> "Koppel einen Tag in der App, um künftig per Tag zu entsperren."
+}
+
 /**
  * Sperrbildschirm. Notfall-Bestätigung inline (kein Dialog-Fenster – das Overlay hat keine Activity).
  */
@@ -50,6 +58,7 @@ fun BlockContent(
     appLabel: String,
     block: Decision.Block?,
     emergencyRemaining: Int,
+    hasTag: Boolean,
     onHome: () -> Unit,
     onEmergency: () -> String?, // null = erfolgreich, sonst Fehlermeldung
 ) {
@@ -67,7 +76,7 @@ fun BlockContent(
             Spacer(Modifier.height(8.dp))
             Text(reasonText(block), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            Text("Halte deinen Tag ans Handy, um zu entsperren.", textAlign = TextAlign.Center)
+            Text(unlockHint(block, hasTag), textAlign = TextAlign.Center)
             info?.let { Spacer(Modifier.height(12.dp)); Text(it, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(32.dp))
             if (!confirm) {

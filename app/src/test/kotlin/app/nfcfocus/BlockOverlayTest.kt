@@ -82,4 +82,20 @@ class BlockOverlayTest {
         assertFalse(overlay.isShowing)
         assertFalse("Fenster nicht entfernt", second.isAttachedToWindow)
     }
+
+    @Test fun `overlay laesst status- und navigationsleiste frei`() {
+        val lp = overlay.layoutParams()
+        val bars = android.view.WindowInsets.Type.systemBars()
+        assertEquals(bars, lp.fitInsetsTypes and bars)
+        assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+    }
+
+    @Test fun `hinweistext passend zur situation`() {
+        val timer = app.nfcfocus.core.Decision.Block("d", app.nfcfocus.core.LockReason.TIMER, 0)
+        assertTrue(app.nfcfocus.block.unlockHint(timer, hasTag = false).startsWith("Endet automatisch"))
+        assertTrue(app.nfcfocus.block.unlockHint(timer, hasTag = true).contains("Tag"))
+        val tag = app.nfcfocus.core.Decision.Block("d", app.nfcfocus.core.LockReason.TAG, null)
+        assertTrue(app.nfcfocus.block.unlockHint(tag, hasTag = false).contains("Koppel"))
+    }
 }

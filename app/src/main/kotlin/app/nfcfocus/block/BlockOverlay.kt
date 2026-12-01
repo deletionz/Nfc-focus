@@ -77,6 +77,7 @@ class BlockOverlay(
                             val current = repo.engine.decide(state, pkg, repo.now()) as? Decision.Block
                             BlockContent(label, current ?: decision as? Decision.Block,
                                 repo.engine.emergencyRemaining(state, repo.now()),
+                                hasTag = state.tags.isNotEmpty(),
                                 onHome = { home() },
                                 onEmergency = {
                                     val out = repo.dispatch(Event.EmergencyUnlock)
@@ -101,11 +102,7 @@ class BlockOverlay(
         root.setViewTreeViewModelStoreOwner(o)
         root.addView(compose)
 
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, windowType,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.OPAQUE,
-        ).apply { gravity = Gravity.TOP or Gravity.START; title = WINDOW_TITLE }
+        val lp = layoutParams()
 
         try {
             wm.addView(root, lp)
@@ -118,6 +115,27 @@ class BlockOverlay(
         // Sperre vorbei (Tag, Timer, Notfall) -> Overlay schließen
         if (decision is Decision.Block) watcher = scope.launch {
             repo.state.collect { s -> if (repo.engine.decide(s, pkg, repo.now()) !is Decision.Block) hide() }
+        }
+    }
+
+    /**
+     * Vollbild OHNE Status- und Navigationsleiste: Home/Übersicht/Zurück bleiben immer bedienbar
+     * (nie ohne Ausweg einsperren). Die gesperrte App bleibt trotzdem komplett verdeckt.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal fun layoutParams() = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, windowType,
+        0, PixelFormat.OPAQUE,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        title = WINDOW_TITLE
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            fitInsetsTypes = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
+        } else {
+            // Ältere Android-Versionen: Navigationsleiste per Höhe aussparen
+            val navId = ctx.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            val nav = if (navId > 0) ctx.resources.getDimensionPixelSize(navId) else 0
+            height = ctx.resources.displayMetrics.heightPixels - nav
         }
     }
 
