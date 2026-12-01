@@ -93,7 +93,7 @@ private fun runInner(raw: Array<String>): Int {
         }
         "readers" -> {
             val list = Pcsc.terminals()
-            if (list.isEmpty()) { out("Kein NFC-Leser gefunden. USB-Leser eingesteckt? Linux: pcscd läuft?"); return 3 }
+            if (list.isEmpty()) { out("Kein NFC-Leser gefunden. ${Pcsc.hint()}"); return 3 }
             list.forEachIndexed { i, t -> out("#$i  ${t.name}  ${if (t.isCardPresent) "(Tag aufgelegt)" else ""}") }
         }
         "info" -> withTag(reader) { info(it, a.opts["--pubkey"]?.hexToBytes()) }

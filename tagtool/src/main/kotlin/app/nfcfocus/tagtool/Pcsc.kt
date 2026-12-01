@@ -24,14 +24,22 @@ object Pcsc {
         if (f.type == "None") throw NfcException("PC/SC-Bibliothek nicht gefunden")
         f.terminals().list()
     } catch (e: NfcException) {
-        throw NfcException("${e.message}. Linux: 'sudo apt install pcscd libpcsclite1 && sudo systemctl enable --now pcscd'")
+        throw NfcException("${e.message}. ${hint()}")
     } catch (e: Exception) {
-        throw NfcException("Kein PC/SC verfügbar (${e.cause?.message ?: e.message}). Linux: 'sudo apt install pcscd libpcsclite1' und Leser einstecken.")
+        throw NfcException("Kein PC/SC verfügbar (${e.cause?.message ?: e.message}). ${hint()}")
+    }
+
+    private val os = System.getProperty("os.name").lowercase()
+
+    fun hint(): String = when {
+        os.contains("win") -> "Windows: USB-Leser einstecken – der Dienst \"Smartcard\" startet dann automatisch."
+        os.contains("mac") -> "macOS: USB-Leser einstecken."
+        else -> "Linux: 'sudo apt install pcscd libpcsclite1 && sudo systemctl enable --now pcscd', Leser einstecken."
     }
 
     fun terminal(index: Int?): CardTerminal {
         val list = terminals()
-        if (list.isEmpty()) throw NfcException("Kein NFC-Leser gefunden")
+        if (list.isEmpty()) throw NfcException("Kein NFC-Leser gefunden. ${hint()}")
         return if (index != null) list.getOrNull(index) ?: throw NfcException("Leser #$index existiert nicht")
         else list.first()
     }
