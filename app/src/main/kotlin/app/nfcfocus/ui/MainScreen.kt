@@ -65,7 +65,7 @@ fun MainScreen(resumeTick: Int) {
             0 -> HomeScreen(m, resumeTick, onError = { })
             1 -> AppsScreen(m)
             2 -> SchedulesScreen(m)
-            3 -> SettingsScreen(m)
+            3 -> androidx.compose.runtime.key(resumeTick) { SettingsScreen(m, resumeTick) }
         }
     }
 }

@@ -50,7 +50,10 @@ sealed interface Decision {
  * Reine Zustandsmaschine: (State, Event, now) -> Outcome. Keine Android-Abhängigkeiten.
  */
 class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
-    companion object { const val LOCKED_EDIT = "Während einer Sperre kann der Schutz nicht gelockert werden" }
+    companion object {
+        const val LOCKED_EDIT = "Während einer Sperre kann der Schutz nicht gelockert werden"
+        const val SILENCE_CHUNK_MS = 10 * 60_000L
+    }
 
     fun reduce(state: EngineState, event: Event, now: Long): Outcome {
         val s = rollOver(state, now)
@@ -146,6 +149,27 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         }
         return Decision.Allow
     }
+
+    /**
+     * Benachrichtigungs-Stille: bis wann eine Benachrichtigung von [pkg] zurückgestellt werden soll, oder null.
+     * Bei Sperren ohne bekanntes Ende (Tag) in Häppchen von [SILENCE_CHUNK_MS] – danach wird neu entschieden,
+     * so kommen Benachrichtigungen nach dem Entsperren zeitnah zurück. Gelöscht wird nie etwas.
+     */
+    fun silenceUntil(state: EngineState, pkg: String, now: Long): Long? {
+        if (!state.settings.features.notificationSilence) return null
+        var until: Long? = null
+        for (p in state.profiles) {
+            if (pkg !in p.blockedPackages) continue
+            val st = lockStatus(state, p, now) ?: continue
+            val end = st.until ?: (now + SILENCE_CHUNK_MS)
+            until = maxOf(until ?: end, end)
+        }
+        return until?.takeIf { it > now }
+    }
+
+    /** Graustufen-Display: aktiv, solange irgendeine Sperre läuft (Tageslimits zählen nicht). */
+    fun shouldGrayscale(state: EngineState, now: Long): Boolean =
+        state.settings.features.grayscale && state.profiles.any { lockStatus(state, it, now) != null }
 
     fun emergencyRemaining(state: EngineState, now: Long): Int {
         val used = if (state.emergency.month == month(now)) state.emergency.used else 0

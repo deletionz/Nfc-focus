@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Nur für Graustufen; wird nicht automatisch erteilt, sondern optional per "adb shell pm grant" -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
 
     <!-- Nur Launcher-Apps sichtbar machen (Play-konform statt QUERY_ALL_PACKAGES) -->
@@ -62,6 +65,15 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_config" />
+        </service>
+        <service
+            android:name=".block.NotificationSilencer"
+            android:exported="false"
+            android:label="@string/silencer_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

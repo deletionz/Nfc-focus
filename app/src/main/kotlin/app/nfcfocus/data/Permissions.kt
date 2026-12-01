@@ -18,6 +18,15 @@ object Permissions {
         return splitter.any { ComponentName.unflattenFromString(it) == me }
     }
 
+    fun notificationAccess(ctx: Context): Boolean =
+        androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+
+    fun notificationAccessSettings(ctx: Context): Intent =
+        if (android.os.Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(ctx, app.nfcfocus.block.NotificationSilencer::class.java).flattenToString())
+        else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+
     fun nfcEnabled(ctx: Context) = NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true
     fun nfcAvailable(ctx: Context) = NfcAdapter.getDefaultAdapter(ctx) != null
 

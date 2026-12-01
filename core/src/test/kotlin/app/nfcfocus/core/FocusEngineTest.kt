@@ -223,4 +223,33 @@ class FocusEngineTest {
         val unlocked = more.state.on(Event.TagScanned(TAG)).state
         assertTrue(unlocked.on(Event.UpsertProfile(p.copy(blockedPackages = emptySet()))).effects.isEmpty())
     }
+
+    @Test fun `benachrichtigungs-stille`() {
+        val off = base().on(Event.TagScanned(TAG)).state
+        assertNull(engine.silenceUntil(off, IG, now)) // Feature aus
+        val s = base(features = FeatureFlags(notificationSilence = true))
+        assertNull(engine.silenceUntil(s, IG, now)) // nicht gesperrt
+        val tagLocked = s.on(Event.TagScanned(TAG)).state
+        assertEquals(now + FocusEngine.SILENCE_CHUNK_MS, engine.silenceUntil(tagLocked, IG, now))
+        assertNull(engine.silenceUntil(tagLocked, "com.whatsapp", now)) // nicht in Sperrliste
+        val timer = s.on(Event.StartTimer("default", 90)).state
+        assertEquals(now + 90 * MIN, engine.silenceUntil(timer, IG, now))
+        assertNull(engine.silenceUntil(timer, IG, now + 90 * MIN)) // abgelaufen
+        val sched = base(features = FeatureFlags(notificationSilence = true), schedules = listOf(Schedule("n", (1..7).toSet(), 11 * 60, 13 * 60)))
+        assertEquals(t(2026, 11, 30, 13), engine.silenceUntil(sched, IG, now))
+        // Tageslimit stellt nichts zurück (App ist nicht "gesperrt", nur aufgebraucht)
+        val lim = base(features = FeatureFlags(notificationSilence = true, dailyLimits = true), limits = mapOf(IG to 1))
+            .on(Event.UsageTick(IG, 2 * MIN)).state
+        assertNull(engine.silenceUntil(lim, IG, now))
+    }
+
+    @Test fun `graustufen nur waehrend sperre und mit feature`() {
+        assertEquals(false, engine.shouldGrayscale(base().on(Event.TagScanned(TAG)).state, now))
+        val s = base(features = FeatureFlags(grayscale = true))
+        assertEquals(false, engine.shouldGrayscale(s, now))
+        assertEquals(true, engine.shouldGrayscale(s.on(Event.TagScanned(TAG)).state, now))
+        val timer = s.on(Event.StartTimer("default", 10)).state
+        assertEquals(true, engine.shouldGrayscale(timer, now + 9 * MIN))
+        assertEquals(false, engine.shouldGrayscale(timer, now + 10 * MIN))
+    }
 }
