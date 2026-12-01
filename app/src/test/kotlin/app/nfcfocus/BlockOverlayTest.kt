@@ -91,6 +91,9 @@ class BlockOverlayTest {
         assertTrue("Breite: $f", f.width in 1..dm.widthPixels)
         assertEquals(f.height, lp.height); assertEquals(f.y, lp.y); assertEquals(f.width, lp.width)
         assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        // Touches außerhalb (Navigationsleiste) müssen durchgehen, Tasten (Zurück) bleiben beim Overlay
+        assertTrue(lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0)
+        assertEquals(0, lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
     }
 
     @Test fun `rahmen spart echte leisten aus`() {

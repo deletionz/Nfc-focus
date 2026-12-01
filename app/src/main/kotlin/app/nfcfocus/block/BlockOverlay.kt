@@ -148,8 +148,11 @@ class BlockOverlay(
     @androidx.annotation.VisibleForTesting
     internal fun layoutParams(): WindowManager.LayoutParams {
         val f = contentFrame()
+        // NOT_TOUCH_MODAL: Berührungen AUSSERHALB des Overlays (Navigations-/Statusleiste) gehen ans System.
+        // Ohne das Flag fängt ein fokussierbares Fenster sämtliche Touches ab -> Leiste sichtbar, aber tot.
         return WindowManager.LayoutParams(f.width, f.height, windowType,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE).apply {
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.OPAQUE).apply {
             gravity = Gravity.TOP or Gravity.START
             x = f.x; y = f.y
             title = WINDOW_TITLE
