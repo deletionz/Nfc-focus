@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 sealed interface ScanResult {
     val message: String
     data class Locked(override val message: String) : ScanResult
-    data class Unlocked(override val message: String) : ScanResult
+    /** [focusedMs] = Dauer der gerade beendeten Sperre (für "Willkommen zurück – 1:23 h fokussiert"). */
+    data class Unlocked(override val message: String, val focusedMs: Long? = null) : ScanResult
     data class Paired(override val message: String) : ScanResult
     data class Rejected(override val message: String) : ScanResult
 }
@@ -84,7 +85,8 @@ class TagProcessor(
         for (e in out.effects) when (e) {
             is Effect.Locked -> return ScanResult.Locked("${s.profile(e.profileId)?.name ?: "Profil"} gesperrt")
             is Effect.Unlocked -> return ScanResult.Unlocked(
-                e.profileIds.mapNotNull { s.profile(it)?.name }.joinToString() + " entsperrt"
+                e.profileIds.mapNotNull { s.profile(it)?.name }.joinToString() + " entsperrt",
+                focusedMs = s.stats.sessions.lastOrNull()?.let { it.end - it.start },
             )
             Effect.TagNotPaired -> return ScanResult.Rejected("Tag ist nicht gekoppelt – zuerst in der App koppeln")
             is Effect.Error -> return ScanResult.Rejected(e.message)

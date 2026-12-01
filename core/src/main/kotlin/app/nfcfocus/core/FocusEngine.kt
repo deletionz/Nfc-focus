@@ -167,14 +167,25 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         return until?.takeIf { it > now }
     }
 
-    /** Fokuszeit am heutigen Tag (abgeschlossene + laufende Sperren, auf heute zugeschnitten). */
-    fun focusMillisToday(state: EngineState, now: Long): Long {
-        val dayStart = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
-        fun clip(start: Long, end: Long) = (minOf(end, now) - maxOf(start, dayStart)).coerceAtLeast(0)
+    /** Fokuszeit an einem Tag (abgeschlossene + laufende Sperren, auf den Tag zugeschnitten). */
+    fun focusMillisOn(state: EngineState, day: LocalDate, now: Long): Long {
+        val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = minOf(day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), now)
+        if (dayEnd <= dayStart) return 0
+        fun clip(start: Long, end: Long) = (minOf(end, dayEnd) - maxOf(start, dayStart)).coerceAtLeast(0)
         val done = state.stats.sessions.sumOf { clip(it.start, it.end) }
         val running = state.runtime.values.mapNotNull { it.manualLock }
             .sumOf { clip(it.startedAt, it.until?.coerceAtMost(now) ?: now) }
         return done + running
+    }
+
+    fun focusMillisToday(state: EngineState, now: Long): Long =
+        focusMillisOn(state, Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), now)
+
+    /** Fokuszeit der letzten [days] Tage, ältester zuerst, heute zuletzt. */
+    fun focusByDay(state: EngineState, now: Long, days: Int = 7): List<Pair<LocalDate, Long>> {
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        return (days - 1 downTo 0).map { back -> today.minusDays(back.toLong()).let { it to focusMillisOn(state, it, now) } }
     }
 
     fun blockedAttemptsToday(state: EngineState, now: Long): Int = state.stats.blockedAttempts[date(now)] ?: 0

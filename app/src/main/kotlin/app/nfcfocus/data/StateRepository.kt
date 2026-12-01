@@ -28,6 +28,10 @@ class StateRepository(
 
     fun now(): Long = clock()
 
+    /** Nur Tests/Screenshots: Zustand direkt setzen (z. B. mit Sitzungen in der Vergangenheit). */
+    @androidx.annotation.VisibleForTesting
+    internal fun replaceState(s: EngineState) { _state.value = s }
+
     @Synchronized
     fun dispatch(event: Event): Outcome {
         val before = _state.value

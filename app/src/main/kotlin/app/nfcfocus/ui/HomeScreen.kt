@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
@@ -102,11 +104,24 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
         items(state.profiles.size) { i ->
             val p = state.profiles[i]
             val status = repo.engine.lockStatus(state, p, now)
+            // Restzeit-Ring: Timer (Start..Ende) oder Zeitplan-Fenster
+            val range = when (status?.reason) {
+                LockReason.TIMER -> state.runtimeOf(p.id).manualLock?.let { ml -> ml.until?.let { ml.startedAt to it } }
+                LockReason.SCHEDULE -> repo.engine.activeWindow(p, now)
+                else -> null
+            }
             FocusHero(
+                remaining = range?.let { (start, end) -> RemainingTime(end - now, end - start) },
                 name = if (state.profiles.size > 1) p.name else null,
                 status = status, appCount = p.blockedPackages.size, hasTag = state.tags.isNotEmpty(), now = now,
                 showTimer = status == null && state.settings.features.timerLock,
                 onTimer = { timerDialog = true },
+                onQuick = { min ->
+                    // Sperrdienst aus -> Sheet mit Warnung statt stillem Start
+                    if (!Permissions.accessibilityEnabled(ctx)) timerDialog = true
+                    else message = repo.dispatch(Event.StartTimer(p.id, min)).effects
+                        .filterIsInstance<Effect.Error>().firstOrNull()?.message
+                },
                 modifier = Modifier.testTag("status_${p.id}"),
             )
         }
@@ -116,6 +131,7 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
                 repo.engine.focusMillisToday(state, now), repo.engine.currentStreak(state, now),
                 repo.engine.blockedAttemptsToday(state, now)))
         }
+        if (state.settings.features.stats) item { WeekChart(repo.engine.focusByDay(state, now)) }
 
         item(key = "setup-$resumeTick") { SetupCard(ctx, state.profiles.any { it.blockedPackages.isNotEmpty() }, state.tags.isNotEmpty()) }
 
@@ -189,10 +205,33 @@ private fun greeting(now: Long): String = when (java.time.Instant.ofEpochMilli(n
 }
 
 /** Große Status-Karte: auf einen Blick, ob und bis wann gesperrt ist. */
+/** Verbleibende Sperrzeit für den Ring. */
+data class RemainingTime(val leftMs: Long, val totalMs: Long) {
+    val fraction: Float get() = if (totalMs <= 0) 0f else (leftMs.toFloat() / totalMs).coerceIn(0f, 1f)
+}
+
+@Composable
+private fun RemainingRing(r: RemainingTime) {
+    Box(Modifier.size(92.dp).testTag("ring"), contentAlignment = Alignment.Center) {
+        androidx.compose.material3.CircularProgressIndicator(
+            progress = { r.fraction }, modifier = Modifier.size(92.dp), strokeWidth = 6.dp,
+            color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+            strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val min = (r.leftMs + 59_999) / 60_000
+            Text(if (min >= 60) "%d:%02d".format(min / 60, min % 60) else "$min", style = MaterialTheme.typography.titleLarge)
+            Text(if (min >= 60) "Std." else "Min.", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 @Composable
 fun FocusHero(
+    remaining: RemainingTime? = null,
     name: String?, status: app.nfcfocus.core.LockStatus?, appCount: Int, hasTag: Boolean, now: Long,
-    showTimer: Boolean, onTimer: () -> Unit, modifier: Modifier = Modifier,
+    showTimer: Boolean, onTimer: () -> Unit, onQuick: (Int) -> Unit = {}, modifier: Modifier = Modifier,
 ) {
     val locked = status != null
     Card(
@@ -209,6 +248,8 @@ fun FocusHero(
                     color = if (locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
             Text(
                 when (status?.reason) {
                     null -> "Alles frei"
@@ -223,15 +264,29 @@ fun FocusHero(
                 when (status?.reason) {
                     null -> if (appCount == 0) "Noch keine Apps ausgewählt" else "$appCount ${if (appCount == 1) "App" else "Apps"} in der Sperrliste"
                     LockReason.TAG -> "bis du deinen Tag wieder antippst"
-                    LockReason.TIMER -> "Timer-Sperre · $appCount Apps gesperrt"
-                    LockReason.SCHEDULE -> "Zeitplan · $appCount Apps gesperrt"
+                    LockReason.TIMER -> "Timer · $appCount ${if (appCount == 1) "App" else "Apps"}"
+                    LockReason.SCHEDULE -> "Zeitplan · $appCount ${if (appCount == 1) "App" else "Apps"}"
                     LockReason.DAILY_LIMIT -> "wieder frei ab Mitternacht"
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            }
+            if (remaining != null) { Spacer(Modifier.width(12.dp)); RemainingRing(remaining) }
+            }
             if (showTimer) {
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = onTimer, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Timer-Sperre starten") }
+                Text("FOKUS STARTEN", style = SectionLabel)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(25 to "25 min", 60 to "1 h", 120 to "2 h").forEach { (min, label) ->
+                        androidx.compose.material3.FilledTonalButton(onClick = { onQuick(min) },
+                            modifier = Modifier.weight(1f).height(52.dp).testTag("quick_$min"),
+                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer)) { Text(label) }
+                    }
+                }
+                TextButton(onClick = onTimer, modifier = Modifier.fillMaxWidth().testTag("timer_more")) { Text("Andere Dauer …") }
                 if (hasTag) Text("oder Tag antippen", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -279,32 +334,56 @@ private fun SetupCard(ctx: Context, hasApps: Boolean, hasTag: Boolean) {
 
 private fun open(ctx: Context, i: Intent) = runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun TimerDialog(serviceOff: Boolean, onDismiss: () -> Unit, onStart: (Int) -> Unit) {
-    val options = listOf(15, 30, 60, 120, 240, 480)
+    val options = listOf(15, 25, 30, 45, 60, 90, 120, 180, 240)
     var sel by remember { mutableStateOf(60) }
-    AlertDialog(
+    androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Timer-Sperre") },
-        text = {
-            Column {
-                if (serviceOff) Text("⚠ Der Sperrdienst ist aus – ohne ihn werden keine Apps blockiert. Erst unter „Einrichtung“ aktivieren.",
-                    color = MaterialTheme.colorScheme.error)
-                Text("Früher entsperren geht nur mit dem Tag oder einer Notfall-Entsperrung.")
-                Spacer(Modifier.padding(top = 8.dp))
-                options.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { m ->
-                            FilterChip(selected = sel == m, onClick = { sel = m },
-                                label = { Text(if (m < 60) "$m min" else "${m / 60} h") })
+        // Direkt ganz öffnen – sonst liegt "Fokus starten" unter dem Bildschirmrand
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 24.dp).padding(bottom = 24.dp).testTag("timer_sheet")) {
+            Text("Wie lange willst du fokussieren?", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(4.dp))
+            Text("Früher entsperren geht nur mit dem Tag oder einer Notfall-Entsperrung.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (serviceOff) {
+                Spacer(Modifier.height(8.dp))
+                Text("Der Sperrdienst ist aus – ohne ihn werden keine Apps blockiert. Erst unter „Einrichtung“ aktivieren.",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.height(20.dp))
+            options.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    row.forEach { m ->
+                        val selected = sel == m
+                        Box(
+                            Modifier.weight(1f).height(64.dp).clip(MaterialTheme.shapes.medium)
+                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { sel = m }.testTag("dur_$m"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60}:${"%02d".format(m % 60)} h",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { onStart(sel) }) { Text("Starten") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
-    )
+            Spacer(Modifier.height(6.dp))
+            Text("Gesperrt bis ${formatTime(System.currentTimeMillis() + sel * 60_000L)}",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { onStart(sel) }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("timer_start")) {
+                Text("Fokus starten")
+            }
+        }
+    }
 }
 
 @Composable

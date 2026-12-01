@@ -79,8 +79,8 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
             // Gesperrte oben, dann alphabetisch
             val shown = list.filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
                 .sortedWith(compareByDescending<AppEntry> { it.pkg in profile.blockedPackages }.thenBy { it.label.lowercase() })
-            LazyColumn(Modifier.testTag("applist")) {
-                items(shown, key = { it.pkg }) { a ->
+            fun androidx.compose.foundation.lazy.LazyListScope.appRows(list: List<AppEntry>) {
+                items(list, key = { it.pkg }) { a ->
                     val checked = a.pkg in profile.blockedPackages
                     fun toggle() {
                         val pkgs = if (checked) profile.blockedPackages - a.pkg else profile.blockedPackages + a.pkg
@@ -105,6 +105,18 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
                         Checkbox(checked, { toggle() })
                     }
                 }
+            }
+            val (marked, rest) = shown.partition { it.pkg in profile.blockedPackages }
+            LazyColumn(Modifier.testTag("applist")) {
+                if (marked.isNotEmpty()) item(key = "h_locked") {
+                    Text("GESPERRT · ${marked.size}", style = SectionLabel, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                }
+                appRows(marked)
+                item(key = "h_all") {
+                    Text(if (marked.isEmpty()) "ALLE APPS" else "WEITERE APPS", style = SectionLabel,
+                        modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+                }
+                appRows(rest)
             }
         }
     }

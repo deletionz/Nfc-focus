@@ -39,8 +39,18 @@ fun MainScreen(resumeTick: Int) {
     val snackbar = remember { SnackbarHostState() }
     val result by app.tags.lastResult.collectAsState()
     val appState by app.repo.state.collectAsState()
+    var celebration by remember { androidx.compose.runtime.mutableStateOf<Celebration?>(null) }
     LaunchedEffect(result) {
-        result?.let { snackbar.showSnackbar(it.message); app.tags.clearResult() }
+        val r = result ?: return@LaunchedEffect
+        app.tags.clearResult()
+        // Sperren/Entsperren bekommt einen eigenen Moment, alles andere eine kurze Meldung
+        r.toCelebration()?.let { celebration = it } ?: snackbar.showSnackbar(r.message)
+    }
+    celebration?.let { c ->
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { celebration = null },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) { ScanCelebration(c, onDone = { celebration = null }) }
     }
     if (!appState.settings.onboardingDone) {
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad -> OnboardingScreen(resumeTick, Modifier.padding(pad)) }

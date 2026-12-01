@@ -255,4 +255,24 @@ class FocusEngineTest {
         assertEquals(0, engine.blockedAttemptsToday(s, now))
         assertEquals(1, engine.blockedAttemptsToday(s.on(Event.BlockedAttempt(IG)).state, now))
     }
+
+    @Test fun `wochenstatistik pro tag`() {
+        var s = base()
+        // So 29.11. 23:00 – Mo 30.11. 01:00 (2 h über Mitternacht), Mo 10:00–10:30
+        s = s.on(Event.TagScanned(TAG), t(2026, 11, 29, 23)).state
+        s = s.on(Event.TagScanned(TAG), t(2026, 11, 30, 1)).state
+        s = s.on(Event.TagScanned(TAG), t(2026, 11, 30, 10)).state
+        s = s.on(Event.TagScanned(TAG), t(2026, 11, 30, 10, 30)).state
+        val week = engine.focusByDay(s, now)
+        assertEquals(7, week.size)
+        assertEquals(java.time.LocalDate.of(2026, 11, 30), week.last().first)
+        assertEquals(java.time.LocalDate.of(2026, 11, 24), week.first().first)
+        assertEquals(90 * MIN, week.last().second)        // 60 + 30 min heute
+        assertEquals(60 * MIN, week[5].second)            // 60 min Sonntag
+        assertEquals(0L, week[0].second)
+        assertEquals(week.last().second, engine.focusMillisToday(s, now))
+        // Zukunft zählt nicht: Tag nach "now" = 0
+        assertEquals(0L, engine.focusMillisOn(s, java.time.LocalDate.of(2026, 12, 1), now))
+    }
 }
+
