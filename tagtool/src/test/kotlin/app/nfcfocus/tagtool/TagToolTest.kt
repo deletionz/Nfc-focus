@@ -88,7 +88,7 @@ class TagToolTest {
         val k = key()
         log.clear()
         assertEquals(0, run(arrayOf("write", k.path, "--simulate", "--lock")))
-        assertTrue(log.last().contains("Serial #1") && log.last().contains("geschützt"), log.toString())
+        assertTrue(log.last().contains("Serial #1") && log.last().contains("schreibgeschützt"), log.toString())
         assertEquals(0, run(arrayOf("info", "--simulate", "--pubkey", pub(k).toHex())))
         assertEquals(0, run(arrayOf("batch", k.path, "--count", "1", "--simulate")))
         assertEquals(1, run(arrayOf("keygen", k.path))) // überschreibt nie
@@ -106,5 +106,12 @@ class TagToolTest {
         val flaky = Apdu { cmd -> if (cmd[1] == 0xD6.toByte() && cmd[3] > 8) { sim.present = false }; sim.transmit(cmd) }
         assertThrows<NfcException> { writeOne(Ntag(flaky), k, null, null, false) }
         assertTrue(Ledger(File(k.path + ".tags.csv")).entries().isEmpty()) // kein Ledger-Eintrag bei Fehler
+    }
+
+    @Test fun `fabrikneuer Tag gilt als leer, nicht defekt`() {
+        out = { log += it }
+        info(Ntag(SimulatedNtag()), null)
+        assertTrue(log.any { it.contains("NDEF:       leer") }, log.toString())
+        assertTrue(log.none { it.contains("defekt") }, log.toString())
     }
 }

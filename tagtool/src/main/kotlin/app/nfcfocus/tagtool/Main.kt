@@ -62,7 +62,11 @@ var out: (String) -> Unit = ::println
 /** Tag-Quelle (für Tests/--simulate ersetzbar). */
 var connector: ((Int?) -> Apdu)? = null
 
-fun main(args: Array<String>) { exitProcess(run(args)) }
+fun main(args: Array<String>) {
+    // Umlaute auch in Windows-Konsolen / ohne LANG korrekt ausgeben
+    System.setOut(java.io.PrintStream(java.io.FileOutputStream(java.io.FileDescriptor.out), true, "UTF-8"))
+    exitProcess(run(args))
+}
 
 fun run(raw: Array<String>): Int = try { runInner(raw) } catch (e: IllegalArgumentException) {
     out("Fehler: ${e.message}"); 1
@@ -82,7 +86,11 @@ private fun runInner(raw: Array<String>): Int {
             is TagVerification.Valid -> { out("OK serial=${r.serial}"); 0 }
             is TagVerification.Invalid -> { out("UNGÜLTIG: ${r.reason}"); 2 }
         }
-        "readers" -> Pcsc.terminals().forEachIndexed { i, t -> out("#$i  ${t.name}  ${if (t.isCardPresent) "(Tag aufgelegt)" else ""}") }
+        "readers" -> {
+            val list = Pcsc.terminals()
+            if (list.isEmpty()) { out("Kein NFC-Leser gefunden. USB-Leser eingesteckt? Linux: pcscd läuft?"); return 3 }
+            list.forEachIndexed { i, t -> out("#$i  ${t.name}  ${if (t.isCardPresent) "(Tag aufgelegt)" else ""}") }
+        }
         "info" -> withTag(reader) { info(it, a.opts["--pubkey"]?.hexToBytes()) }
         "write" -> {
             val keyFile = File(a.p(1, "keyfile"))
@@ -110,7 +118,7 @@ fun info(tag: Ntag, pubkey: ByteArray?) {
     out("UID:        ${i.uid}")
     out("Typ:        ${i.type ?: "unbekannt"}")
     out("Schutz:     ${i.protectedFrom?.let { "schreibgeschützt ab Seite $it" } ?: "keiner"}")
-    if (i.ndef == null) out("NDEF:       leer")
+    if (i.ndef == null || i.ndef.isEmpty()) out("NDEF:       leer")
     else runCatching { Ndef.decode(i.ndef) }.onSuccess { recs ->
         recs.forEach { r -> out("NDEF:       tnf=${r.tnf} type=${String(r.type)} payload=${r.payload.size} B") }
     }.onFailure { out("NDEF:       defekt (${it.message})") }
@@ -125,7 +133,7 @@ fun writeOne(tag: Ntag, keyFile: File, serialArg: Long?, aar: String?, lock: Boo
     val serial = serialArg ?: ledger.serialFor(uid) ?: ledger.nextSerial()
     val r = TagWriter(tag, readKey(keyFile)).write(serial, aar, lock)
     if (ledger.serialFor(uid) != serial) ledger.add(serial, uid, r.locked)
-    out("✔ ${r.type} ${r.uid}  Serial #${r.serial}  ${r.bytes} B  ${if (r.locked) "🔒 geschützt" else "ungeschützt"}  verifiziert")
+    out("[OK] ${r.type} ${r.uid}  Serial #${r.serial}  ${r.bytes} B  ${if (r.locked) "schreibgeschützt" else "ungeschützt"}  verifiziert")
     return r
 }
 
@@ -144,7 +152,7 @@ private fun batch(keyFile: File, count: Int, aar: String?, lock: Boolean, reader
             }
             done++
         } catch (e: NfcException) {
-            out("   ✘ ${e.message} – nochmal versuchen")
+            out("   [FEHLER] ${e.message} – nochmal versuchen")
             if (sim != null) throw e
         }
     }

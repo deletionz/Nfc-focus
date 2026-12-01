@@ -66,7 +66,7 @@ class TagWriter(private val tag: Ntag, private val privateKey: ByteArray) {
             val type = runCatching { tag.type() }.getOrNull()
             val mem = tag.readRange(4, type?.userBytes ?: 144)
             val ndef = Ndef.fromTlv(mem)
-            val payload = ndef?.let { runCatching { Ndef.findFocusPayload(Ndef.decode(it)) }.getOrNull() }
+            val payload = ndef?.takeIf { it.isNotEmpty() }?.let { runCatching { Ndef.findFocusPayload(Ndef.decode(it)) }.getOrNull() }
             val v = publicKey?.let { TagVerifier(it).verify(uid, payload) }
             val auth0 = type?.let { runCatching { tag.read4(it.cfg0)[3].toInt() and 0xFF }.getOrNull() }
             return TagInfo(uid.toHex(), type, ndef, auth0?.takeIf { it < 0xFF }, v)

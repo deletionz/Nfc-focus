@@ -10,3 +10,4 @@ keys/
 *.jks
 *.privkey
 !dev-keys/DEV-ONLY.privkey
+*.tags.csv

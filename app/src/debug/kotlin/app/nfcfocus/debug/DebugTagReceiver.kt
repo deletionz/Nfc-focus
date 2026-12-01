@@ -14,6 +14,10 @@ class DebugTagReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val uid = intent.getStringExtra("uid")?.hexToBytes() ?: return
         val payload = intent.getStringExtra("payload")?.hexToBytes()
+        // Optional: vorher Kopplungsmodus starten (--es pair "Name")
+        intent.getStringExtra("pair")?.let { label ->
+            ctx.focusApp.tags.startPairing(app.nfcfocus.nfc.PairingRequest(intent.getStringExtra("profile") ?: "default", label))
+        }
         val r = ctx.focusApp.tags.handleRaw(uid, payload)
         Log.i("DebugTag", r.toString())
         resultData = r.toString()

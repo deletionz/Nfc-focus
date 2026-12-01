@@ -19,7 +19,11 @@ object Pcsc {
     }
 
     fun terminals(): List<CardTerminal> = try {
-        TerminalFactory.getDefault().terminals().list()
+        val f = TerminalFactory.getDefault()
+        if (f.type == "None") throw NfcException("PC/SC-Bibliothek nicht gefunden")
+        f.terminals().list()
+    } catch (e: NfcException) {
+        throw NfcException("${e.message}. Linux: 'sudo apt install pcscd libpcsclite1 && sudo systemctl enable --now pcscd'")
     } catch (e: Exception) {
         throw NfcException("Kein PC/SC verfügbar (${e.cause?.message ?: e.message}). Linux: 'sudo apt install pcscd libpcsclite1' und Leser einstecken.")
     }
