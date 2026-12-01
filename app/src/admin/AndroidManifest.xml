@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
+        <!-- Admin = nur Tag-Writer. Sperr-App-Teile ausblenden, damit es nicht doppelt erscheint
+             (kein zweites Launcher-Icon, kein zweiter Sperrdienst/Benachrichtigungsdienst, keine Tag-Scans). -->
+        <activity android:name="app.nfcfocus.MainActivity" tools:node="merge">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+        <activity android:name="app.nfcfocus.nfc.TagActivity" tools:node="remove" />
+        <service android:name="app.nfcfocus.block.BlockerService" tools:node="remove" />
+        <service android:name="app.nfcfocus.block.NotificationSilencer" tools:node="remove" />
         <!-- Zweites Icon im Launcher: Tag-Writer. Existiert nur in der Admin-Variante. -->
         <activity
             android:name="app.nfcfocus.admin.AdminActivity"
