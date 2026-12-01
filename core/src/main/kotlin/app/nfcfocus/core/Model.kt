@@ -14,7 +14,6 @@ data class FeatureFlags(
     val mindfulPause: Boolean = false,
     val notificationSilence: Boolean = false,
     val websiteBlocking: Boolean = false,
-    val minimalMode: Boolean = false,
 )
 
 @Serializable
@@ -60,14 +59,7 @@ data class Profile(
     val mindfulPausePackages: Set<String> = emptySet(),
     /** Gekoppelte Tags (UID hex), die dieses Profil toggeln. */
     val tagIds: Set<String> = emptySet(),
-    /** Minimal-Modus: während der Sperre ALLES außer [allowedPackages] gesperrt (statt nur [blockedPackages]). */
-    val minimalMode: Boolean = false,
-    val allowedPackages: Set<String> = emptySet(),
-) {
-    /** Sperrt dieses Profil [pkg] (sofern es gesperrt ist)? Minimal-Modus nur, wenn das Feature aktiv ist. */
-    fun covers(pkg: String, minimalFeature: Boolean): Boolean =
-        if (minimalFeature && minimalMode) pkg !in allowedPackages else pkg in blockedPackages
-}
+)
 
 @Serializable
 enum class LockSource { TAG, TIMER }

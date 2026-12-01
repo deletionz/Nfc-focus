@@ -45,7 +45,6 @@ private val FLAGS = listOf(
     Flag("Tageslimits", "Max. Minuten pro App und Tag", { it.dailyLimits }, { f, v -> f.copy(dailyLimits = v) }),
     Flag("Website-Blocking", "Kommt in einer späteren Version", { it.websiteBlocking }, { f, v -> f.copy(websiteBlocking = v) }, ready = false),
     Flag("Benachrichtigungs-Stille", "Benachrichtigungen gesperrter Apps kommen erst nach der Sperre", { it.notificationSilence }, { f, v -> f.copy(notificationSilence = v) }),
-    Flag("Minimal-Modus", "Während der Sperre alles sperren außer erlaubten Apps (Einstellung im Apps-Tab)", { it.minimalMode }, { f, v -> f.copy(minimalMode = v) }),
 )
 
 @Composable

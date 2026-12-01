@@ -31,7 +31,7 @@ class BlockPolicyTest {
         repo.dispatch(Event.UpsertProfile(p.copy(blockedPackages = setOf(IG), dailyLimitsMinutes = mapOf(TT to 2))))
         repo.dispatch(Event.UpdateSettings(Settings(features = FeatureFlags(dailyLimits = true))))
         repo.dispatch(Event.PairTag("AA", 1, "t", p.id))
-        policy = BlockPolicy(repo, "app.nfcfocus.debug", block = { pkg, d -> blocked += pkg to d })
+        policy = BlockPolicy(repo, "app.nfcfocus.debug") { pkg, d -> blocked += pkg to d }
     }
 
     @Test fun `entsperrt nichts blockiert`() {
@@ -98,20 +98,5 @@ class BlockPolicyTest {
         assertEquals(false, hb.wasInterrupted(10_060_000, 5_000_000))  // 1 min: normal
         assertEquals(true, hb.wasInterrupted(10_600_000, 5_000_000))   // 10 min weg, Gerät lief -> Umgehung
         assertEquals(false, hb.wasInterrupted(10_600_000, 300_000))    // 10 min weg, aber Neustart vor 5 min
-    }
-
-    @Test fun `minimal-modus sperrt nie startbildschirm, telefon, systemdialoge`() {
-        val p = repo.state.value.profiles.first()
-        repo.dispatch(Event.UpdateSettings(repo.state.value.settings.copy(
-            features = repo.state.value.settings.features.copy(minimalMode = true))))
-        repo.dispatch(Event.UpsertProfile(p.copy(minimalMode = true, allowedPackages = setOf("com.google.android.apps.maps"))))
-        val essentials = setOf("com.sec.android.app.launcher", "com.samsung.android.dialer", "com.google.android.permissioncontroller")
-        val pol = BlockPolicy(repo, "app.nfcfocus.debug", { pkg, d -> blocked += pkg to d }, { it !in essentials })
-        repo.dispatch(Event.TagScanned("AA"))
-        essentials.forEach { pol.onForeground(it) }
-        pol.onForeground("com.google.android.apps.maps")
-        assertTrue("Essentials/erlaubt blockiert: $blocked", blocked.isEmpty())
-        pol.onForeground("com.zhiliaoapp.musically")
-        assertEquals("com.zhiliaoapp.musically", blocked.single().first)
     }
 }

@@ -8,24 +8,9 @@ data class AppEntry(val pkg: String, val label: String, val icon: Drawable?)
 
 object AppCatalog {
     /** Pakete, die nie sperrbar sein sollen (Notruf/Telefon). */
-    val NEVER_BLOCK = setOf(
+    private val NEVER_BLOCK = setOf(
         "com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer",
-        "com.samsung.android.app.telephonyui", "com.android.server.telecom",
-        "com.android.phone", "com.android.emergency", "com.sec.android.app.safetyassurance",
-        "com.android.settings", "com.android.systemui",
-    )
-
-    /** Vorschläge für den Minimal-Modus (sofern installiert). */
-    val MINIMAL_SUGGESTIONS = setOf(
-        // Nachrichten
-        "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.whatsapp", "org.thoughtcrime.securesms", "org.telegram.messenger",
-        // Navigation
-        "com.google.android.apps.maps", "com.waze",
-        // Kamera, Uhr, Rechner, Kalender
-        "com.sec.android.app.camera", "com.google.android.GoogleCamera", "com.sec.android.app.clockpackage", "com.google.android.deskclock",
-        "com.sec.android.app.popupcalculator", "com.google.android.calculator", "com.samsung.android.calendar", "com.google.android.calendar",
-        // Musik, ÖPNV
-        "com.spotify.music", "de.hafas.android.db", "de.db.dbnavigator",
+        "com.android.phone", "com.android.emergency", "com.android.settings",
     )
 
     fun launcherApps(ctx: Context): List<AppEntry> {

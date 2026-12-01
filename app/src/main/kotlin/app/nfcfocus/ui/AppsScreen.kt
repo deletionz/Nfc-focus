@@ -70,48 +70,21 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
             Text("Apps sperren", style = MaterialTheme.typography.headlineMedium)
             picker()
         }
-        val minimal = state.settings.features.minimalMode && profile.minimalMode
-        if (state.settings.features.minimalMode && !embedded) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                FilterChip(!profile.minimalMode, {
-                    errors.from(repo.dispatch(Event.UpsertProfile(profile.copy(minimalMode = false))))
-                }, { Text("Sperrliste") }, modifier = Modifier.testTag("mode_list"))
-                FilterChip(profile.minimalMode, {
-                    // Beim ersten Einschalten typische Basis-Apps vorschlagen (nur installierte)
-                    val suggestions = if (profile.allowedPackages.isEmpty())
-                        apps.orEmpty().map { it.pkg }.filter { it in AppCatalog.MINIMAL_SUGGESTIONS }.toSet() else profile.allowedPackages
-                    errors.from(repo.dispatch(Event.UpsertProfile(profile.copy(minimalMode = true, allowedPackages = suggestions))))
-                }, { Text("Minimal-Modus") }, modifier = Modifier.testTag("mode_minimal"))
-            }
-        }
-        Text(
-            if (minimal) "Minimal-Modus: Während der Sperre ist ALLES gesperrt außer den angehakten Apps. Telefon, Einstellungen und Startbildschirm gehen immer."
-            else "Angehakte Apps werden während der Sperre blockiert.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (locked) Text(
-            if (minimal) "Profil ist gesperrt – erlaubte Apps können nur entfernt werden." else "Profil ist gesperrt – Apps können nur hinzugefügt werden.",
-            color = MaterialTheme.colorScheme.error)
+        if (locked) Text("Profil ist gesperrt – Apps können nur hinzugefügt werden.", color = MaterialTheme.colorScheme.error)
         OutlinedTextField(query, { query = it }, label = { Text("Suchen") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         val list = apps
         if (list == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         else {
-            val marked = if (minimal) profile.allowedPackages else profile.blockedPackages
-            // Angehakte oben, dann alphabetisch
+            // Gesperrte oben, dann alphabetisch
             val shown = list.filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
-                .sortedWith(compareByDescending<AppEntry> { it.pkg in marked }.thenBy { it.label.lowercase() })
+                .sortedWith(compareByDescending<AppEntry> { it.pkg in profile.blockedPackages }.thenBy { it.label.lowercase() })
             LazyColumn(Modifier.testTag("applist")) {
-                if (minimal) item { Text("Erlaubt während der Sperre:", style = MaterialTheme.typography.titleSmall) }
                 items(shown, key = { it.pkg }) { a ->
-                    val checked = a.pkg in marked
+                    val checked = a.pkg in profile.blockedPackages
                     fun toggle() {
-                        val updated = if (minimal) {
-                            profile.copy(allowedPackages = if (checked) profile.allowedPackages - a.pkg else profile.allowedPackages + a.pkg)
-                        } else {
-                            profile.copy(blockedPackages = if (checked) profile.blockedPackages - a.pkg else profile.blockedPackages + a.pkg)
-                        }
-                        errors.from(repo.dispatch(Event.UpsertProfile(updated)))
+                        val pkgs = if (checked) profile.blockedPackages - a.pkg else profile.blockedPackages + a.pkg
+                        errors.from(repo.dispatch(Event.UpsertProfile(profile.copy(blockedPackages = pkgs))))
                     }
                     Row(Modifier.fillMaxWidth().clickable { toggle() }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         val bmp = remember(a.pkg) { a.icon?.let { runCatching { it.toBitmap(96, 96).asImageBitmap() }.getOrNull() } }
