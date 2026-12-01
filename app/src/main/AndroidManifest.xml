@@ -51,13 +51,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".block.BlockActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:taskAffinity="app.nfcfocus.block" />
-
         <service
             android:name=".block.BlockerService"
             android:exported="false"

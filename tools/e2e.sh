@@ -17,6 +17,8 @@ ok()   { echo "  ✔ $*"; PASS=$((PASS+1)); }
 bad()  { echo "  ✘ $*"; FAIL=$((FAIL+1)); shot "FAIL"; }
 step() { echo "▶ $*"; }
 top()  { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity" ; }
+# Sperrbildschirm = Accessibility-Overlay-Fenster des Sperrdienstes
+blocked() { adb shell dumpsys window windows | grep -q "NfcFocusBlockOverlay"; }
 dbg()  { adb shell am broadcast -n $PKG/app.nfcfocus.debug.DebugTagReceiver "$@" | grep -o 'data="[^"]*"'; }
 PAYLOAD=$("$TAGTOOL" sign "$KEY" $UID_HEX 1 2>/dev/null | tail -1)
 scan() { dbg --es uid $UID_HEX --es payload $PAYLOAD "$@"; }
@@ -60,12 +62,12 @@ r=$(scan); echo "    $r"; echo "$r" | grep -q Locked && ok "Gesperrt per Tag" ||
 
 step "Gesperrte App wird blockiert"
 open_target; shot "blockiert"
-top | grep -q "BlockActivity" && ok "Sperrbildschirm erscheint" || bad "Kein Sperrbildschirm: $(top)"
+blocked && ok "Sperr-Overlay erscheint" || bad "Kein Sperr-Overlay: $(top)"
 r=$(dbg --es cmd state); echo "$r" | grep -q "attempts=1" && ok "Öffnungsversuch gezählt" || bad "Versuch nicht gezählt: $r"
 
 step "Tag-Scan auf Sperrbildschirm entsperrt"
 r=$(scan); echo "$r" | grep -q Unlocked && ok "Entsperrt per Tag" || bad "Entsperren: $r"
-sleep $WAIT; top | grep -q "BlockActivity" && bad "Sperrbildschirm bleibt offen" || ok "Sperrbildschirm schließt sich"
+sleep $WAIT; blocked && bad "Overlay bleibt offen" || ok "Overlay schließt sich von selbst"
 open_target; top | grep -q "$TARGET" && ok "App wieder frei" || bad "App nicht frei: $(top)"
 home
 
@@ -73,7 +75,7 @@ step "System-Kill (Speichermangel/Akku): Dienst startet neu, Sperre bleibt"
 scan >/dev/null
 adb shell "kill -9 \$(pidof $PKG)"; sleep 5
 wait_bound && ok "Dienst nach Kill neu gebunden" || bad "Dienst nicht neu gebunden"
-open_target; top | grep -q "BlockActivity" && ok "Nach Kill weiterhin gesperrt" || bad "Sperre nach Kill weg: $(top)"
+open_target; blocked && ok "Nach Kill weiterhin gesperrt" || bad "Sperre nach Kill weg: $(top)"
 home
 
 step "Stoppen erzwingen (Umgehungsversuch) wird erkannt"

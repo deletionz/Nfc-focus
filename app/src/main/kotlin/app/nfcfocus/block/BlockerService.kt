@@ -21,6 +21,7 @@ class BlockerService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var policy: BlockPolicy
     private lateinit var heartbeat: Heartbeat
+    private lateinit var overlay: BlockOverlay
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -41,6 +42,7 @@ class BlockerService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        overlay = BlockOverlay(this, focusApp.repo, goHome = { performGlobalAction(GLOBAL_ACTION_HOME) })
         policy = BlockPolicy(focusApp.repo, packageName, ::launchBlockScreen)
         heartbeat = Heartbeat(getSharedPreferences("heartbeat", MODE_PRIVATE))
         // Lücke seit letztem Lebenszeichen ohne Geräte-Neustart = Dienst wurde gestoppt (z.B. "Stoppen erzwingen")
@@ -61,21 +63,24 @@ class BlockerService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (!::policy.isInitialized) { android.util.Log.w(TAG, "Event vor onServiceConnected: $pkg"); return }
         android.util.Log.d(TAG, "Vordergrund: $pkg")
+        if (overlay.isShowing) {
+            // Weitere Fenster derselben App / eigene / Systemoverlays: Overlay bleibt, nicht doppelt zählen
+            if (pkg == overlay.shownFor || pkg.startsWith(packageName) || pkg in BlockPolicy.TRANSIENT) return
+            overlay.hide() // Nutzer ist woanders hin gewechselt
+        }
         policy.onForeground(pkg)
     }
 
     private fun launchBlockScreen(pkg: String, decision: Decision) {
         android.util.Log.i(TAG, "Blockiere $pkg: $decision")
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        startActivity(BlockActivity.intent(this, pkg, decision).addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
-        ))
+        overlay.show(pkg, decision)
     }
 
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
         running = false
+        if (::overlay.isInitialized) overlay.destroy()
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
         super.onDestroy()
