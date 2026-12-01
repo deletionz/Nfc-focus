@@ -36,4 +36,16 @@ class MainActivityTest {
         rule.onNodeWithTag("tab_3").performClick()
         rule.onNodeWithText("Funktionen").assertIsDisplayed()
     }
+
+    @Test fun `warnung wenn gesperrt aber dienst aus`() {
+        val focus = androidx.test.core.app.ApplicationProvider.getApplicationContext<FocusApp>()
+        rule.onNodeWithTag("home").assertExists()
+        assertNoWarning()
+        rule.runOnIdle { focus.repo.dispatch(app.nfcfocus.core.Event.StartTimer("default", 30)) }
+        rule.activityRule.scenario.recreate()
+        rule.onNodeWithTag("service_warning").assertIsDisplayed()
+        rule.onNodeWithText("Eine Sperre ist aktiv, aber Apps werden gerade NICHT blockiert.").assertIsDisplayed()
+    }
+
+    private fun assertNoWarning() = rule.onNodeWithTag("service_warning").assertDoesNotExist()
 }

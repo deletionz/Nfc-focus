@@ -66,6 +66,23 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
     LazyColumn(modifier.padding(horizontal = 16.dp).testTag("home"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Spacer(Modifier.padding(top = 8.dp)); Text("NFC Focus", style = MaterialTheme.typography.headlineMedium) }
 
+        // Sperre aktiv, aber Dienst aus -> es wird NICHTS blockiert. Muss unübersehbar sein.
+        val anyLocked = state.profiles.any { repo.engine.lockStatus(state, it, now) != null }
+        if (anyLocked && !Permissions.accessibilityEnabled(ctx)) item(key = "svc-warn-$resumeTick") {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                modifier = Modifier.fillMaxWidth().testTag("service_warning")) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Sperrdienst ist aus", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text("Eine Sperre ist aktiv, aber Apps werden gerade NICHT blockiert.")
+                    Button(onClick = { open(ctx, Permissions.accessibilitySettings()) }) { Text("Sperrdienst aktivieren") }
+                }
+            }
+        }
+
         item(key = "setup-$resumeTick") { SetupCard(ctx, state.profiles.any { it.blockedPackages.isNotEmpty() }, state.tags.isNotEmpty()) }
 
         items(state.profiles.size) { i ->
@@ -131,7 +148,9 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
                     Text("Statistik", style = MaterialTheme.typography.titleMedium)
                     val streak = repo.engine.currentStreak(state, now)
                     val today = java.time.LocalDate.now().toString()
-                    val focusMin = state.stats.sessions.sumOf { it.end - it.start } / 60_000
+                    val running = state.runtime.values.mapNotNull { it.manualLock }
+                        .sumOf { ml -> ((ml.until?.coerceAtMost(now) ?: now) - ml.startedAt).coerceAtLeast(0) }
+                    val focusMin = (state.stats.sessions.sumOf { it.end - it.start } + running) / 60_000
                     Text("🔥 Streak: $streak Tage")
                     Text("Abgewehrte Öffnungen heute: ${state.stats.blockedAttempts[today] ?: 0}")
                     Text("Fokuszeit gesamt: ${focusMin / 60} h ${focusMin % 60} min")
@@ -143,6 +162,7 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
     }
 
     if (timerDialog) TimerDialog(
+        serviceOff = !Permissions.accessibilityEnabled(ctx),
         onDismiss = { timerDialog = false },
         onStart = { min ->
             timerDialog = false
@@ -198,7 +218,7 @@ private fun SetupCard(ctx: Context, hasApps: Boolean, hasTag: Boolean) {
 private fun open(ctx: Context, i: Intent) = runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
 @Composable
-private fun TimerDialog(onDismiss: () -> Unit, onStart: (Int) -> Unit) {
+private fun TimerDialog(serviceOff: Boolean, onDismiss: () -> Unit, onStart: (Int) -> Unit) {
     val options = listOf(15, 30, 60, 120, 240, 480)
     var sel by remember { mutableStateOf(60) }
     AlertDialog(
@@ -206,6 +226,8 @@ private fun TimerDialog(onDismiss: () -> Unit, onStart: (Int) -> Unit) {
         title = { Text("Timer-Sperre") },
         text = {
             Column {
+                if (serviceOff) Text("⚠ Der Sperrdienst ist aus – ohne ihn werden keine Apps blockiert. Erst unter „Einrichtung“ aktivieren.",
+                    color = MaterialTheme.colorScheme.error)
                 Text("Früher entsperren geht nur mit dem Tag oder einer Notfall-Entsperrung.")
                 Spacer(Modifier.padding(top = 8.dp))
                 options.chunked(3).forEach { row ->
