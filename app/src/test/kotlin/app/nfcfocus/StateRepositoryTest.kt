@@ -19,6 +19,7 @@ class StateRepositoryTest {
         val r1 = TestUtil.repo(dir)
         r1.dispatch(Event.PairTag("AA", 1, "t", "default"))
         r1.dispatch(Event.TagScanned("AA"))
+        r1.flush()
         val r2 = TestUtil.repo(dir)
         assertEquals(r1.state.value, r2.state.value)
         assertTrue(r2.state.value.runtimeOf("default").manualLock != null)
@@ -30,5 +31,13 @@ class StateRepositoryTest {
         val r = TestUtil.repo(dir)
         assertEquals(1, r.state.value.profiles.size)
         assertTrue(File(dir, "state.json.corrupt").exists())
+    }
+
+    @Test fun `viele schnelle Events landen vollstaendig auf Disk`() {
+        val dir = tmp.newFolder()
+        val r = TestUtil.repo(dir)
+        repeat(200) { r.dispatch(Event.BlockedAttempt("x")) }
+        r.flush()
+        assertEquals(200, TestUtil.repo(dir).state.value.stats.blockedAttempts.values.sum())
     }
 }

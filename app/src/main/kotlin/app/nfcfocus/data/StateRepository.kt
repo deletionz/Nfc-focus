@@ -14,7 +14,8 @@ import java.io.File
 
 /**
  * Einzige Quelle der Wahrheit. Thread-sicher (synchronized), atomare Persistenz.
- * Events sind klein und selten -> synchrones Schreiben ist ok und verhindert Datenverlust bei Kill.
+ * Der Zustand im Speicher ändert sich sofort; das Schreiben auf Disk läuft auf einem
+ * eigenen Thread (neuester Stand gewinnt), damit der Main-Thread/Sperrdienst nie auf I/O wartet.
  */
 class StateRepository(
     file: File,
@@ -32,10 +33,28 @@ class StateRepository(
         val before = _state.value
         val out = engine.reduce(before, event, clock())
         if (out.state != before) {
-            persist(out.state)
             _state.value = out.state
+            scheduleWrite(out.state)
         }
         return out
+    }
+
+    private val pending = java.util.concurrent.atomic.AtomicReference<EngineState?>(null)
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "state-writer").apply { isDaemon = true }
+    }
+
+    private fun scheduleWrite(s: EngineState) {
+        if (pending.getAndSet(s) == null) writer.execute {
+            val latest = pending.getAndSet(null) ?: return@execute
+            runCatching { persist(latest) }.onFailure { Log.e(TAG, "Speichern fehlgeschlagen", it) }
+        }
+    }
+
+    /** Wartet, bis alle ausstehenden Schreibvorgänge erledigt sind (Tests, onTrimMemory). */
+    fun flush() {
+        writer.submit {}.get()
+        pending.getAndSet(null)?.let { persist(it) }
     }
 
     fun decide(pkg: String): Decision = engine.decide(_state.value, pkg, clock())

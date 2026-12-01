@@ -20,6 +20,7 @@ import app.nfcfocus.focusApp
 class BlockerService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var policy: BlockPolicy
+    private lateinit var heartbeat: Heartbeat
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -32,6 +33,7 @@ class BlockerService : AccessibilityService() {
 
     private val periodic = object : Runnable {
         override fun run() {
+            heartbeat.beat()
             policy.recheck()
             handler.postDelayed(this, RECHECK_MS)
         }
@@ -40,21 +42,30 @@ class BlockerService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         policy = BlockPolicy(focusApp.repo, packageName, ::launchBlockScreen)
+        heartbeat = Heartbeat(getSharedPreferences("heartbeat", MODE_PRIVATE))
+        // Lücke seit letztem Lebenszeichen ohne Geräte-Neustart = Dienst wurde gestoppt (z.B. "Stoppen erzwingen")
+        if (heartbeat.wasInterrupted(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())) {
+            focusApp.repo.dispatch(Event.BypassDetected)
+        }
+        heartbeat.beat()
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         })
         handler.postDelayed(periodic, RECHECK_MS)
         running = true
+        android.util.Log.i(TAG, "Sperrdienst verbunden")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (!::policy.isInitialized) return
+        if (!::policy.isInitialized) { android.util.Log.w(TAG, "Event vor onServiceConnected: $pkg"); return }
+        android.util.Log.d(TAG, "Vordergrund: $pkg")
         policy.onForeground(pkg)
     }
 
     private fun launchBlockScreen(pkg: String, decision: Decision) {
+        android.util.Log.i(TAG, "Blockiere $pkg: $decision")
         performGlobalAction(GLOBAL_ACTION_HOME)
         startActivity(BlockActivity.intent(this, pkg, decision).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
@@ -71,9 +82,31 @@ class BlockerService : AccessibilityService() {
     }
 
     companion object {
+        private const val TAG = "BlockerService"
         const val RECHECK_MS = 15_000L
         @Volatile var running = false
             private set
+    }
+}
+
+/** Lebenszeichen des Dienstes, um Unterbrechungen (Force-Stop) zu erkennen. */
+class Heartbeat(private val prefs: android.content.SharedPreferences) {
+    fun beat(now: Long = System.currentTimeMillis()) { prefs.edit().putLong(KEY, now).apply() }
+
+    /**
+     * true, wenn das letzte Lebenszeichen länger als [GAP_MS] her ist UND das Gerät in dieser Zeit
+     * nicht neu gestartet wurde (sonst wäre die Lücke durch Ausschalten erklärt).
+     */
+    fun wasInterrupted(now: Long, uptime: Long): Boolean {
+        val last = prefs.getLong(KEY, 0)
+        if (last == 0L) return false
+        val gap = now - last
+        return gap > GAP_MS && uptime > gap
+    }
+
+    companion object {
+        private const val KEY = "last"
+        const val GAP_MS = 2 * 60_000L
     }
 }
 

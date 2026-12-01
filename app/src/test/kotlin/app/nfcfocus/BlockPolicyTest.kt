@@ -88,4 +88,15 @@ class BlockPolicyTest {
         policy.onForeground("com.other")
         assertEquals(BlockPolicy.MAX_DELTA_MS, repo.state.value.usage.millis[TT])
     }
+
+    @Test fun `heartbeat erkennt Force-Stop aber nicht Neustart`() {
+        val prefs = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSharedPreferences("hb-test", 0)
+        val hb = app.nfcfocus.block.Heartbeat(prefs)
+        assertEquals(false, hb.wasInterrupted(10_000_000, 1_000_000)) // nie gelaufen
+        hb.beat(10_000_000)
+        assertEquals(false, hb.wasInterrupted(10_060_000, 5_000_000))  // 1 min: normal
+        assertEquals(true, hb.wasInterrupted(10_600_000, 5_000_000))   // 10 min weg, Gerät lief -> Umgehung
+        assertEquals(false, hb.wasInterrupted(10_600_000, 300_000))    // 10 min weg, aber Neustart vor 5 min
+    }
 }
