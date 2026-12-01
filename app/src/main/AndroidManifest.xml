@@ -5,9 +5,6 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Nur für Graustufen; wird nicht automatisch erteilt, sondern optional per "adb shell pm grant" -->
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
-        tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
 
     <!-- Nur Launcher-Apps sichtbar machen (Play-konform statt QUERY_ALL_PACKAGES) -->

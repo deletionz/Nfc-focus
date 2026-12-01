@@ -168,10 +168,6 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         return until?.takeIf { it > now }
     }
 
-    /** Graustufen-Display: aktiv, solange irgendeine Sperre läuft (Tageslimits zählen nicht). */
-    fun shouldGrayscale(state: EngineState, now: Long): Boolean =
-        state.settings.features.grayscale && state.profiles.any { lockStatus(state, it, now) != null }
-
     fun emergencyRemaining(state: EngineState, now: Long): Int {
         val used = if (state.emergency.month == month(now)) state.emergency.used else 0
         return (state.settings.emergencyUnlocksPerMonth - used).coerceAtLeast(0)

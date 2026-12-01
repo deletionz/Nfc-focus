@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
-import kotlinx.coroutines.launch
 import app.nfcfocus.core.Decision
 import app.nfcfocus.core.Event
 import app.nfcfocus.data.StateRepository
@@ -23,13 +22,6 @@ class BlockerService : AccessibilityService() {
     private lateinit var policy: BlockPolicy
     private lateinit var heartbeat: Heartbeat
     private lateinit var overlay: BlockOverlay
-    private var grayscale: GrayscaleController? = null
-    private var stateJob: kotlinx.coroutines.Job? = null
-
-    private fun updateGrayscale() {
-        val repo = focusApp.repo
-        grayscale?.apply(repo.engine.shouldGrayscale(repo.state.value, repo.now()))
-    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -43,8 +35,7 @@ class BlockerService : AccessibilityService() {
     private val periodic = object : Runnable {
         override fun run() {
             heartbeat.beat()
-            focusApp.repo.dispatch(Event.Tick) // Timer-Ende erkennen -> Graustufen aus
-            updateGrayscale()
+            focusApp.repo.dispatch(Event.Tick) // abgelaufene Timer beenden (Statistik, Overlay schließt sich)
             policy.recheck()
             handler.postDelayed(this, RECHECK_MS)
         }
@@ -61,11 +52,6 @@ class BlockerService : AccessibilityService() {
             focusApp.repo.dispatch(Event.BypassDetected)
         }
         heartbeat.beat()
-        grayscale = GrayscaleController(AndroidSecureSettings(this), getSharedPreferences("grayscale", MODE_PRIVATE))
-        // Graustufen folgen dem Sperrzustand (Sperre beginnt/endet)
-        stateJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-            focusApp.repo.state.collect { updateGrayscale() }
-        }
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT)
         })
@@ -97,7 +83,6 @@ class BlockerService : AccessibilityService() {
     override fun onDestroy() {
         running = false
         if (::overlay.isInitialized) overlay.destroy()
-        stateJob?.cancel()
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
         super.onDestroy()

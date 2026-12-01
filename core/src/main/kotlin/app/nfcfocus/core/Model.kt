@@ -12,7 +12,6 @@ data class FeatureFlags(
     val dailyLimits: Boolean = false,
     val stats: Boolean = true,
     val mindfulPause: Boolean = false,
-    val grayscale: Boolean = false,
     val notificationSilence: Boolean = false,
     val websiteBlocking: Boolean = false,
     val minimalMode: Boolean = false,

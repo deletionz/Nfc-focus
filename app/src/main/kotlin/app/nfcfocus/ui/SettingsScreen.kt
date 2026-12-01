@@ -44,7 +44,6 @@ private val FLAGS = listOf(
     Flag("Achtsamkeits-Pause", "Atempause vor dem Öffnen ausgewählter Apps", { it.mindfulPause }, { f, v -> f.copy(mindfulPause = v) }),
     Flag("Tageslimits", "Max. Minuten pro App und Tag", { it.dailyLimits }, { f, v -> f.copy(dailyLimits = v) }),
     Flag("Website-Blocking", "Kommt in einer späteren Version", { it.websiteBlocking }, { f, v -> f.copy(websiteBlocking = v) }, ready = false),
-    Flag("Graustufen", "Display wird während der Sperre grau (einmalige Freigabe per PC nötig)", { it.grayscale }, { f, v -> f.copy(grayscale = v) }),
     Flag("Benachrichtigungs-Stille", "Benachrichtigungen gesperrter Apps kommen erst nach der Sperre", { it.notificationSilence }, { f, v -> f.copy(notificationSilence = v) }),
     Flag("Minimal-Modus", "Während der Sperre alles sperren außer erlaubten Apps (Einstellung im Apps-Tab)", { it.minimalMode }, { f, v -> f.copy(minimalMode = v) }),
 )
@@ -86,22 +85,6 @@ fun SettingsScreen(modifier: Modifier, resumeTick: Int = 0) {
                         runCatching { ctx.startActivity(app.nfcfocus.data.Permissions.notificationAccessSettings(ctx)
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }) { Text("Zugriff erteilen") }
-                }
-            }
-        }
-        if (s.features.grayscale && !app.nfcfocus.block.GrayscaleController.hasPermission(ctx)) {
-            val cmd = app.nfcfocus.block.GrayscaleController.adbCommand(ctx)
-            androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.testTag("gray_access")) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Graustufen brauchen eine einmalige Freigabe per PC:")
-                    Text("1. Entwickleroptionen → USB-Debugging an\n2. Handy per USB an den PC\n3. In der Eingabeaufforderung (Platform-Tools):",
-                        style = MaterialTheme.typography.bodySmall)
-                    Text(cmd, style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
-                    OutlinedButton(onClick = {
-                        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd))
-                    }) { Text("Befehl kopieren") }
                 }
             }
         }

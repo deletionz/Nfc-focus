@@ -243,16 +243,6 @@ class FocusEngineTest {
         assertNull(engine.silenceUntil(lim, IG, now))
     }
 
-    @Test fun `graustufen nur waehrend sperre und mit feature`() {
-        assertEquals(false, engine.shouldGrayscale(base().on(Event.TagScanned(TAG)).state, now))
-        val s = base(features = FeatureFlags(grayscale = true))
-        assertEquals(false, engine.shouldGrayscale(s, now))
-        assertEquals(true, engine.shouldGrayscale(s.on(Event.TagScanned(TAG)).state, now))
-        val timer = s.on(Event.StartTimer("default", 10)).state
-        assertEquals(true, engine.shouldGrayscale(timer, now + 9 * MIN))
-        assertEquals(false, engine.shouldGrayscale(timer, now + 10 * MIN))
-    }
-
     @Test fun `minimal-modus sperrt alles ausser erlaubten`() {
         val f = FeatureFlags(minimalMode = true)
         var s = base(features = f)
