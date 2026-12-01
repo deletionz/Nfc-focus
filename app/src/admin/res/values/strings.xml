@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">NFC Focus (Admin)</string>
+    <string name="admin_label">Tag-Writer</string>
+</resources>

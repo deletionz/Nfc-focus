@@ -6,6 +6,11 @@ import app.nfcfocus.core.TagVerification
 import app.nfcfocus.core.TagVerifier
 import app.nfcfocus.core.hexToBytes
 import app.nfcfocus.core.toHex
+import app.nfcfocus.core.ntag.NfcException
+import app.nfcfocus.core.ntag.Ntag
+import app.nfcfocus.core.ntag.TagWriter
+import app.nfcfocus.core.ntag.WriteResult
+import app.nfcfocus.core.ntag.Ledger
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
@@ -76,7 +81,7 @@ fun run(raw: Array<String>): Int = try { runInner(raw) } catch (e: IllegalArgume
 
 private fun runInner(raw: Array<String>): Int {
     val a = Args(raw)
-    if (a.flags.contains("--simulate")) { val sim = SimulatedNtag(); connector = { sim } }
+    if (a.flags.contains("--simulate")) { val sim = SimulatedReader(); connector = { sim } }
     val reader = a.opts["--reader"]?.toInt()
     when (a.pos.getOrNull(0)) {
         "keygen" -> keygen(File(a.p(1, "keyfile")))
@@ -107,10 +112,10 @@ private fun runInner(raw: Array<String>): Int {
 private fun aar(a: Args): String? = when (val v = a.opts["--aar"]) { null -> "app.nfcfocus"; "none" -> null; else -> v }
 
 private fun <T> withTag(reader: Int?, block: (Ntag) -> T): T {
-    connector?.let { return block(Ntag(it(reader))) }
+    connector?.let { return block(Ntag(AcrNtagIo(it(reader)))) }
     val t = Pcsc.terminal(reader)
     out("Tag auf \"${t.name}\" legen …")
-    return Pcsc.connect(t).use { block(Ntag(it)) }
+    return Pcsc.connect(t).use { block(Ntag(AcrNtagIo(it))) }
 }
 
 fun info(tag: Ntag, pubkey: ByteArray?) {
@@ -118,8 +123,9 @@ fun info(tag: Ntag, pubkey: ByteArray?) {
     out("UID:        ${i.uid}")
     out("Typ:        ${i.type ?: "unbekannt"}")
     out("Schutz:     ${i.protectedFrom?.let { "schreibgeschützt ab Seite $it" } ?: "keiner"}")
-    if (i.ndef == null || i.ndef.isEmpty()) out("NDEF:       leer")
-    else runCatching { Ndef.decode(i.ndef) }.onSuccess { recs ->
+    val ndef = i.ndef
+    if (ndef == null || ndef.isEmpty()) out("NDEF:       leer")
+    else runCatching { Ndef.decode(ndef) }.onSuccess { recs ->
         recs.forEach { r -> out("NDEF:       tnf=${r.tnf} type=${String(r.type)} payload=${r.payload.size} B") }
     }.onFailure { out("NDEF:       defekt (${it.message})") }
     i.verification?.let { v ->
@@ -144,10 +150,10 @@ private fun batch(keyFile: File, count: Int, aar: String?, lock: Boolean, reader
     while (done < count) {
         out("[${done + 1}/$count] Nächsten Tag auflegen …")
         try {
-            if (sim != null) writeOne(Ntag(sim(reader)), keyFile, null, aar, lock)
+            if (sim != null) writeOne(Ntag(AcrNtagIo(sim(reader))), keyFile, null, aar, lock)
             else {
                 val t = Pcsc.terminal(reader)
-                Pcsc.connect(t).use { writeOne(Ntag(it), keyFile, null, aar, lock) }
+                Pcsc.connect(t).use { writeOne(Ntag(AcrNtagIo(it)), keyFile, null, aar, lock) }
                 out("   Tag entfernen …"); t.waitForCardAbsent(0)
             }
             done++

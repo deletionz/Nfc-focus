@@ -1,0 +1,30 @@
+tagtool – NFC-Focus Tags signieren und beschreiben (Windows)
+=============================================================
+
+Voraussetzungen: Windows 10/11, USB-NFC-Leser (ACR122U). Kein Java nötig.
+
+1. ZIP entpacken, z. B. nach C:\tagtool
+2. Leser einstecken (Windows installiert den Treiber selbst)
+3. Eingabeaufforderung öffnen:  Win+R -> cmd
+       cd C:\tagtool
+
+Einmalig – eigenen Schlüssel erzeugen (SICHERN: USB-Stick + Passwortmanager):
+       tagtool.exe keygen C:\nfcfocus\release.privkey
+       tagtool.exe pubkey C:\nfcfocus\release.privkey
+
+Leser prüfen:
+       tagtool.exe readers
+
+Einen Tag beschreiben (+ prüfen + Schreibschutz):
+       tagtool.exe write C:\nfcfocus\release.privkey --lock
+
+Serie, z. B. 50 Tags nacheinander:
+       tagtool.exe batch C:\nfcfocus\release.privkey --count 50 --lock
+
+Tag prüfen:
+       tagtool.exe info --pubkey <Public Key>
+
+Zum Testen mit der Debug-App:
+       tagtool.exe write DEV-ONLY.privkey --aar app.nfcfocus.debug
+
+Seriennummern werden in <Schlüsseldatei>.tags.csv protokolliert – mitsichern!

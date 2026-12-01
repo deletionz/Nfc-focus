@@ -9,12 +9,22 @@ Komplett offline, keine Cloud.
 |---|---|
 | `core` | Reines Kotlin: Tag-Signaturen (Ed25519), Sperr-Engine, Zeitpläne, Limits, Notfall-Unlocks, Statistik. Vollständig unit-getestet. |
 | `app` | Android-App (Compose): NFC, Accessibility-Sperrdienst, Sperrbildschirm, UI. |
-| `tagtool` | CLI zum Erzeugen von Schlüsseln und Tag-Signaturen. |
+| `tagtool` | PC-Tool (Windows/Linux): Schlüssel erzeugen, Tags per USB-Leser (ACR122U) beschreiben, prüfen, schützen. |
+
+## App-Varianten
+
+| Variante | Paket | Zweck |
+|---|---|---|
+| `customer` | `app.nfcfocus` | App für Kunden |
+| `admin` | `app.nfcfocus.admin` | Zusätzlich **Tag-Writer** (eigenes Icon) mit Schlüssel im Android-Keystore – nur für dich |
 
 ## Build & Test
 
     ./gradlew test                 # alle Tests
-    ./gradlew :app:assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+    ./gradlew :app:assembleCustomerDebug :app:assembleAdminDebug
+
+Fertige Downloads (APKs, `tagtool` für Windows mit eingebautem Java, Linux-ZIP) baut GitHub Actions
+bei jedem Push: Repo → Actions → letzter Lauf → Artifacts.
 
 Release-Builds brauchen den eigenen Public Key, siehe `dev-keys/README.md`.
 

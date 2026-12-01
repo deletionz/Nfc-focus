@@ -5,6 +5,7 @@ import javax.smartcardio.CardException
 import javax.smartcardio.CardTerminal
 import javax.smartcardio.CommandAPDU
 import javax.smartcardio.TerminalFactory
+import app.nfcfocus.core.ntag.NfcException
 
 /** USB-NFC-Leser über PC/SC (Windows: eingebaut, Linux: pcscd + libpcsclite, macOS: eingebaut). */
 object Pcsc {

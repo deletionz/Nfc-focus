@@ -1,4 +1,4 @@
-package app.nfcfocus.tagtool
+package app.nfcfocus.core.ntag
 
 import java.io.File
 import java.time.Instant

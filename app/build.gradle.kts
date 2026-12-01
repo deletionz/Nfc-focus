@@ -22,6 +22,17 @@ android {
         versionName = "0.1.0"
     }
 
+    // customer = App für Kunden, admin = zusätzlich Tag-Writer mit Schlüssel-Tresor (nur für dich)
+    flavorDimensions += "role"
+    productFlavors {
+        create("customer") { dimension = "role"; isDefault = true }
+        create("admin") {
+            dimension = "role"
+            applicationIdSuffix = ".admin"
+            versionNameSuffix = "-admin"
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -59,7 +70,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 // Release niemals mit DEV-Key oder ohne Key bauen
 tasks.configureEach {
-    if (name == "assembleRelease" || name == "bundleRelease") {
+    if ((name.startsWith("assemble") || name.startsWith("bundle")) && name.endsWith("Release")) {
         doFirst {
             val k = releaseTagPublicKey
             require(!k.isNullOrBlank() && k.length == 64 && !k.equals(devTagPublicKey, true)) {
@@ -70,7 +81,7 @@ tasks.configureEach {
 }
 
 // Unit-Tests laufen gegen den Debug-Build (DEV-Key)
-tasks.matching { it.name == "testReleaseUnitTest" }.configureEach { enabled = false }
+tasks.matching { it.name.endsWith("ReleaseUnitTest") }.configureEach { enabled = false }
 
 dependencies {
     implementation(project(":core"))

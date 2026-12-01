@@ -4,7 +4,7 @@
 # Screenshots landen in $OUT zur visuellen Kontrolle.
 # Aufruf: tools/e2e.sh <apk> <zu-sperrendes-paket> [out-dir]
 set -uo pipefail
-APK=${1:?apk}; TARGET=${2:?paket}; OUT=${3:-/tmp/e2e}; mkdir -p "$OUT"
+APK=${1:?apk (z.B. app/build/outputs/apk/customer/debug/app-customer-debug.apk)}; TARGET=${2:?paket}; OUT=${3:-/tmp/e2e}; mkdir -p "$OUT"
 PKG=app.nfcfocus.debug
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TAGTOOL="$ROOT/tagtool/build/install/tagtool/bin/tagtool"
