@@ -16,37 +16,40 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Design: ruhig & minimal, immer dunkel. Naturtöne – Salbei (Fokus), Sand (Wärme), weiches Koralle (Hinweise).
+ * Design: ruhig & minimal, immer dunkel. Taubenblau (Fokus), Sand (Wärme), weiches Koralle (Hinweise).
  * Zentral austauschbar fürs spätere Branding.
  */
 object Palette {
-    val Background = Color(0xFF111412)
-    val Surface = Color(0xFF111412)
-    val Container = Color(0xFF1A1F1C)
-    val ContainerHigh = Color(0xFF222823)
-    val ContainerHighest = Color(0xFF2B322D)
-    val Outline = Color(0xFF3A433D)
-    val OutlineSoft = Color(0xFF2A302C)
+    // Blau-Schwarz wie ein Nachthimmel
+    val Background = Color(0xFF0F1217)
+    val Surface = Color(0xFF0F1217)
+    val Container = Color(0xFF171C24)
+    val ContainerHigh = Color(0xFF1F2630)
+    val ContainerHighest = Color(0xFF28303C)
+    val Outline = Color(0xFF343E4C)
+    val OutlineSoft = Color(0xFF232A35)
 
-    val Sage = Color(0xFFA3BFA6)
-    val SageDeep = Color(0xFF2F4535)
-    val OnSage = Color(0xFF0F1D14)
+    // Gedämpftes Taubenblau (Fokus)
+    val Blue = Color(0xFF9FBCE0)
+    val BlueDeep = Color(0xFF223650)
+    val OnBlue = Color(0xFF0D1B2B)
+    // Sand als warmer Gegenpol (Sprüche)
     val Sand = Color(0xFFD9C8A9)
-    val SandDeep = Color(0xFF3F3727)
-    val Clay = Color(0xFFCFA48E)
+    val SandDeep = Color(0xFF3A3326)
+    val Clay = Color(0xFFB9C7E8)
     val Coral = Color(0xFFE5A093)
     val CoralDeep = Color(0xFF4A2A24)
 
-    val Text = Color(0xFFE7EAE5)
-    val TextMuted = Color(0xFFA2ABA4)
+    val Text = Color(0xFFE6EAF0)
+    val TextMuted = Color(0xFFA3ACB8)
 }
 
 private val Colors = darkColorScheme(
-    primary = Palette.Sage, onPrimary = Palette.OnSage,
-    primaryContainer = Palette.SageDeep, onPrimaryContainer = Color(0xFFCFE3D1),
+    primary = Palette.Blue, onPrimary = Palette.OnBlue,
+    primaryContainer = Palette.BlueDeep, onPrimaryContainer = Color(0xFFD3E3F7),
     secondary = Palette.Sand, onSecondary = Color(0xFF2A2418),
     secondaryContainer = Palette.ContainerHigh, onSecondaryContainer = Palette.Text,
-    tertiary = Palette.Clay, onTertiary = Color(0xFF2E1D14),
+    tertiary = Palette.Clay, onTertiary = Color(0xFF15203A),
     tertiaryContainer = Palette.SandDeep, onTertiaryContainer = Color(0xFFF0E3CC),
     error = Palette.Coral, onError = Color(0xFF3A1610),
     errorContainer = Palette.CoralDeep, onErrorContainer = Color(0xFFF6D6CF),
