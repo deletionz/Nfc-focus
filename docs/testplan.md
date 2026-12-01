@@ -1,6 +1,6 @@
 # Testplan – Gerätetests (Samsung S24, Android 17)
 
-Version: **0.3.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
+Version: **0.5.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
 
 ## 1. Sofort (~10 min)
 
@@ -32,6 +32,13 @@ Version: **0.3.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 - [ ] Nichts wird gesperrt, was nicht gesperrt sein soll
 - [ ] Kein auffälliger Akkuverbrauch
 
+### H – Design 0.5.x
+- [ ] Schnellwahl 25 min / 1 h / 2 h startet Sperre direkt
+- [ ] „Andere Dauer …“ öffnet Auswahl vollständig, „Fokus starten“ sichtbar
+- [ ] Restzeit-Ring in der Fokus-Karte läuft runter
+- [ ] Wochenstatistik zeigt Balken (nach einigen Tagen Nutzung)
+- [ ] Nach Admin-Update 0.5.1: nur noch 2 Icons (NFC Focus + Tag-Writer)
+
 ## 3. Sobald die NTAG215-Tags da sind
 
 ### F – Tag-Writer & Tag-Funktion
@@ -41,6 +48,7 @@ Version: **0.3.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 - [ ] Tag scannen → gesperrt · nochmal → entsperrt
 - [ ] Tag-Scan direkt auf dem Sperrbildschirm → entsperrt sofort
 - [ ] Tag-Scan bei geschlossener App (Handy entsperrt) → funktioniert
+- [ ] Scan-Moment: „Fokus aktiv“ bzw. „Willkommen zurück – … fokussiert“ erscheint
 - [ ] Fremder / leerer NFC-Tag → wird abgelehnt
 - [ ] Tag im 3D-Druck eingebettet → Reichweite ok? (Wandstärke: ___ mm, Material: ___)
 
@@ -61,6 +69,8 @@ Version: **0.3.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 | Navigationsleiste bedienbar | 0.1.7 |
 | Achtsamkeits-Pause (vor Fix) | 0.2.x |
 | Zeitpläne | 0.2.2 |
+| Zeitplan beginnt während App offen ist → sofort gesperrt | 0.5.0 |
+| Neues App-Icon im Launcher | 0.5.0 |
 
 ## Nicht nötig
 
@@ -75,3 +85,4 @@ Version: **0.3.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 | 0.1.4 | Navigationsleiste verdeckt | 0.1.6 expliziter Rahmen |
 | 0.1.6 | Navigationsleiste sichtbar, aber nicht bedienbar | 0.1.7 FLAG_NOT_TOUCH_MODAL |
 | 0.3.0 | Achtsamkeits-Pause mitten in der App | 0.3.1 nur beim Öffnen |
+| 0.5.0 | Admin-APK erzeugt 2 zusätzliche Icons | 0.5.1 Admin nur Tag-Writer |
