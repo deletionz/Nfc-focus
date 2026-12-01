@@ -22,8 +22,8 @@ android {
         applicationId = "app.nfcfocus"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.2.2"
+        versionCode = 13
+        versionName = "0.3.0"
     }
 
     // customer = App für Kunden, admin = zusätzlich Tag-Writer mit Schlüssel-Tresor (nur für dich)
