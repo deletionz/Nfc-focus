@@ -64,9 +64,9 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
     val locked = repo.engine.lockStatus(state, profile, repo.now()) != null
     var options by remember { mutableStateOf<AppEntry?>(null) }
 
-    Column(modifier.padding(horizontal = 16.dp)) {
+    Column(modifier.padding(horizontal = 20.dp)) {
         if (!embedded) {
-            Spacer(Modifier.padding(top = 8.dp))
+            Spacer(Modifier.padding(top = 12.dp))
             Text("Apps sperren", style = MaterialTheme.typography.headlineMedium)
             picker()
         }

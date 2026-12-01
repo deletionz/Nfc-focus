@@ -242,4 +242,17 @@ class FocusEngineTest {
             .on(Event.UsageTick(IG, 2 * MIN)).state
         assertNull(engine.silenceUntil(lim, IG, now))
     }
+
+    @Test fun `fokuszeit heute inkl laufender sperre, ueber mitternacht zugeschnitten`() {
+        // Sperre gestern 23:00 bis heute 01:00 -> zählt heute 60 min
+        var s = base()
+        s = s.on(Event.TagScanned(TAG), t(2026, 11, 29, 23)).state
+        s = s.on(Event.TagScanned(TAG), t(2026, 11, 30, 1)).state
+        assertEquals(60 * MIN, engine.focusMillisToday(s, now))
+        // laufende Timer-Sperre seit 30 min
+        s = s.on(Event.StartTimer("default", 90), now - 30 * MIN).state
+        assertEquals(90 * MIN, engine.focusMillisToday(s, now))
+        assertEquals(0, engine.blockedAttemptsToday(s, now))
+        assertEquals(1, engine.blockedAttemptsToday(s.on(Event.BlockedAttempt(IG)).state, now))
+    }
 }

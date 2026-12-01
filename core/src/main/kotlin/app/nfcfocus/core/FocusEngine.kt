@@ -167,6 +167,18 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         return until?.takeIf { it > now }
     }
 
+    /** Fokuszeit am heutigen Tag (abgeschlossene + laufende Sperren, auf heute zugeschnitten). */
+    fun focusMillisToday(state: EngineState, now: Long): Long {
+        val dayStart = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        fun clip(start: Long, end: Long) = (minOf(end, now) - maxOf(start, dayStart)).coerceAtLeast(0)
+        val done = state.stats.sessions.sumOf { clip(it.start, it.end) }
+        val running = state.runtime.values.mapNotNull { it.manualLock }
+            .sumOf { clip(it.startedAt, it.until?.coerceAtMost(now) ?: now) }
+        return done + running
+    }
+
+    fun blockedAttemptsToday(state: EngineState, now: Long): Int = state.stats.blockedAttempts[date(now)] ?: 0
+
     fun emergencyRemaining(state: EngineState, now: Long): Int {
         val used = if (state.emergency.month == month(now)) state.emergency.used else 0
         return (state.settings.emergencyUnlocksPerMonth - used).coerceAtLeast(0)
@@ -218,7 +230,6 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         val of = old.features; val nf = new.features
         return new.emergencyUnlocksPerMonth > old.emergencyUnlocksPerMonth ||
             (of.schedules && !nf.schedules) || (of.dailyLimits && !nf.dailyLimits) ||
-            (of.websiteBlocking && !nf.websiteBlocking) ||
             (old.requireSignedTags && !new.requireSignedTags)
     }
 

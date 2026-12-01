@@ -75,9 +75,13 @@ class BlockOverlay(
                         else -> {
                             val state by repo.state.collectAsState()
                             val current = repo.engine.decide(state, pkg, repo.now()) as? Decision.Block
+                            val now = repo.now()
                             BlockContent(label, current ?: decision as? Decision.Block,
-                                repo.engine.emergencyRemaining(state, repo.now()),
+                                repo.engine.emergencyRemaining(state, now),
                                 hasTag = state.tags.isNotEmpty(),
+                                stats = FocusStats(repo.engine.focusMillisToday(state, now),
+                                    repo.engine.currentStreak(state, now), repo.engine.blockedAttemptsToday(state, now)),
+                                quote = quoteFor(pkg, java.time.LocalDate.now().toString()),
                                 onHome = { home() },
                                 onEmergency = {
                                     val out = repo.dispatch(Event.EmergencyUnlock)

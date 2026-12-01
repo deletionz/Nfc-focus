@@ -55,8 +55,8 @@ fun SchedulesScreen(modifier: Modifier) {
     val errors = rememberErrors()
     var editing by remember { mutableStateOf<Schedule?>(null) }
 
-    Column(modifier.padding(horizontal = 16.dp)) {
-        Spacer(Modifier.padding(top = 8.dp))
+    Column(modifier.padding(horizontal = 20.dp)) {
+        Spacer(Modifier.padding(top = 12.dp))
         Text("Zeitpläne", style = MaterialTheme.typography.headlineMedium)
         picker()
         if (!state.settings.features.schedules) {

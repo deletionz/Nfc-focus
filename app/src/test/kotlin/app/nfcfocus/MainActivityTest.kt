@@ -24,6 +24,7 @@ class MainActivityTest {
 
     @Test fun `start zeigt Einrichtung und Koppeln`() {
         skipOnboarding()
+        rule.onNodeWithTag("home").performScrollToNode(hasTestTag("setup"))
         rule.onNodeWithTag("setup").assertIsDisplayed()
         rule.onNodeWithText("Tag koppeln", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("home").performScrollToNode(hasTestTag("pair"))

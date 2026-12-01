@@ -3,6 +3,8 @@ package app.nfcfocus.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -206,7 +208,10 @@ fun OnboardingScreen(resumeTick: Int, modifier: Modifier = Modifier) {
 private fun Page(icon: ImageVector, title: String, text: String, content: @Composable () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(24.dp))
-        Icon(icon, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+        Box(Modifier.size(88.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+        }
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))

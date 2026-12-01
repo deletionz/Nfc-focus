@@ -13,7 +13,6 @@ data class FeatureFlags(
     val stats: Boolean = true,
     val mindfulPause: Boolean = false,
     val notificationSilence: Boolean = false,
-    val websiteBlocking: Boolean = false,
 )
 
 @Serializable

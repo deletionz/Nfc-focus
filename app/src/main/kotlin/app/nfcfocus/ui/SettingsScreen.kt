@@ -43,7 +43,6 @@ private val FLAGS = listOf(
     Flag("Mehrere Profile", "z. B. Arbeit, Schlafen – je eigener Tag", { it.multipleProfiles }, { f, v -> f.copy(multipleProfiles = v) }),
     Flag("Achtsamkeits-Pause", "Atempause vor dem Öffnen ausgewählter Apps", { it.mindfulPause }, { f, v -> f.copy(mindfulPause = v) }),
     Flag("Tageslimits", "Max. Minuten pro App und Tag", { it.dailyLimits }, { f, v -> f.copy(dailyLimits = v) }),
-    Flag("Website-Blocking", "Kommt in einer späteren Version", { it.websiteBlocking }, { f, v -> f.copy(websiteBlocking = v) }, ready = false),
     Flag("Benachrichtigungs-Stille", "Benachrichtigungen gesperrter Apps kommen erst nach der Sperre", { it.notificationSilence }, { f, v -> f.copy(notificationSilence = v) }),
 )
 
@@ -56,8 +55,8 @@ fun SettingsScreen(modifier: Modifier, resumeTick: Int = 0) {
     var newProfile by remember { mutableStateOf(false) }
     val s = state.settings
 
-    Column(modifier.padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-        Spacer(Modifier.padding(top = 8.dp))
+    Column(modifier.padding(horizontal = 20.dp).verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.padding(top = 12.dp))
         Text("Einstellungen", style = MaterialTheme.typography.headlineMedium)
         Text("Funktionen", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
         FLAGS.forEach { f ->
