@@ -37,7 +37,7 @@ private data class Flag(val title: String, val desc: String, val get: (FeatureFl
                         val set: (FeatureFlags, Boolean) -> FeatureFlags, val ready: Boolean = true)
 
 private val FLAGS = listOf(
-    Flag("Timer-Sperre", "Apps für eine feste Dauer sperren", { it.timerLock }, { f, v -> f.copy(timerLock = v) }),
+    Flag("Timer-Sperre", "Apps für eine feste Dauer sperren – starten auf der Startseite", { it.timerLock }, { f, v -> f.copy(timerLock = v) }),
     Flag("Zeitpläne", "Automatische Sperre zu festen Zeiten", { it.schedules }, { f, v -> f.copy(schedules = v) }),
     Flag("Statistiken", "Streak, Fokuszeit, abgewehrte Öffnungen", { it.stats }, { f, v -> f.copy(stats = v) }),
     Flag("Mehrere Profile", "z. B. Arbeit, Schlafen – je eigener Tag", { it.multipleProfiles }, { f, v -> f.copy(multipleProfiles = v) }),
