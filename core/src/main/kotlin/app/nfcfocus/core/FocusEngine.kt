@@ -189,7 +189,7 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
     fun blockedAttemptsToday(state: EngineState, now: Long): Int = state.stats.blockedAttempts[date(now)] ?: 0
 
     fun emergencyRemaining(state: EngineState, now: Long): Int {
-        val used = if (state.emergency.month == month(now)) state.emergency.used else 0
+        val used = if (state.emergency.month == periodKey(state, now)) state.emergency.used else 0
         return (state.settings.emergencyUnlocksPerMonth - used).coerceAtLeast(0)
     }
 
@@ -261,6 +261,7 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
     private fun loosens(old: Settings, new: Settings): Boolean {
         val of = old.features; val nf = new.features
         return new.emergencyUnlocksPerMonth > old.emergencyUnlocksPerMonth ||
+            new.emergencyPeriod != old.emergencyPeriod || // Wechsel setzt Zähler zurück
             (of.schedules && !nf.schedules) || (of.dailyLimits && !nf.dailyLimits) ||
             (old.requireSignedTags && !new.requireSignedTags)
     }
@@ -340,7 +341,7 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         if (locked.isEmpty()) return Outcome(s, listOf(Effect.NothingLocked))
         val remaining = emergencyRemaining(s, now)
         if (remaining <= 0) return Outcome(s, listOf(Effect.EmergencyExhausted))
-        val m = month(now)
+        val m = periodKey(s, now)
         val used = if (s.emergency.month == m) s.emergency.used + 1 else 1
         val unlocked = unlock(s, locked, now, "emergency")
         val st = unlocked.state.copy(
@@ -379,7 +380,15 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
     }
 
     private fun date(now: Long) = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toString()
-    private fun month(now: Long) = Instant.ofEpochMilli(now).atZone(zone).format(DateTimeFormatter.ofPattern("yyyy-MM"))
+    /** Schlüssel des laufenden Notfall-Zeitraums: ISO-Woche (Montag 0 Uhr) oder Kalendermonat. */
+    private fun periodKey(state: EngineState, now: Long): String {
+        val d = Instant.ofEpochMilli(now).atZone(zone)
+        return when (state.settings.emergencyPeriod) {
+            EmergencyPeriod.WEEK -> "%d-W%02d".format(d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR),
+                d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR))
+            EmergencyPeriod.MONTH -> d.format(DateTimeFormatter.ofPattern("yyyy-MM"))
+        }
+    }
     private fun endOfDay(now: Long): Long =
         Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
 }

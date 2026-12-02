@@ -1,6 +1,6 @@
 # Testplan – Gerätetests (Samsung S24, Android 17)
 
-Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
+Version: **0.5.6** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
 
 ## 1. Sofort (~10 min)
 
@@ -46,6 +46,11 @@ Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 - [x] Zeitplan → „Eigene Auswahl“ → Apps wählen → Karte zeigt „Apps: …“
 - [ ] Während des Zeitplans: ausgewählte Apps gesperrt, andere Apps der Sperrliste frei
 - [ ] Timer/Tag-Sperre sperrt weiterhin die normale Sperrliste
+
+### J – Notfall-Entsperrungen wöchentlich (0.5.6)
+- [ ] Einstellungen → Notfall-Entsperrungen: „pro Woche“ ist ausgewählt, Anzahl wie vorher
+- [ ] Startseite unten: „Notfall-Entsperrungen diese Woche: X übrig“
+- [ ] Nach Notfall-Entsperrung zählt es runter; am Montag wieder voll
 
 ## 3. Sobald die NTAG215-Tags da sind
 

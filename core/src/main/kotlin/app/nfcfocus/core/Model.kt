@@ -16,8 +16,16 @@ data class FeatureFlags(
 )
 
 @Serializable
+enum class EmergencyPeriod(val label: String, val current: String) {
+    WEEK("Woche", "diese Woche"),
+    MONTH("Monat", "diesen Monat"),
+}
+
+@Serializable
 data class Settings(
+    /** Anzahl Notfall-Entsperrungen pro [emergencyPeriod] (Feldname aus Kompatibilitätsgründen beibehalten). */
     val emergencyUnlocksPerMonth: Int = 3,
+    val emergencyPeriod: EmergencyPeriod = EmergencyPeriod.WEEK,
     /** false = beliebige NFC-Tags koppelbar (Feature-Flag für spätere Monetarisierung). */
     val requireSignedTags: Boolean = true,
     val mindfulPauseSeconds: Int = 10,

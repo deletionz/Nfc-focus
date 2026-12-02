@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
 import org.junit.Rule
@@ -88,4 +89,18 @@ class MainActivityTest {
         assertEquals(app.nfcfocus.ui.OnboardingStep.APPS, app.nfcfocus.ui.firstOpenStep(true, true, true, false))
         assertEquals(app.nfcfocus.ui.OnboardingStep.TAG, app.nfcfocus.ui.firstOpenStep(true, true, true, true))
     }
+
+    @Test fun `notfall zeitraum woche und monat umschalten`() {
+        skipOnboarding()
+        val focus = androidx.test.core.app.ApplicationProvider.getApplicationContext<FocusApp>()
+        rule.onNodeWithTag("home").performScrollToNode(androidx.compose.ui.test.hasText("Notfall-Entsperrungen diese Woche", substring = true))
+        rule.onNodeWithText("Notfall-Entsperrungen diese Woche", substring = true).assertIsDisplayed()
+        rule.onNodeWithTag("tab_3").performClick()
+        rule.onNodeWithTag("period_MONTH").performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(app.nfcfocus.core.EmergencyPeriod.MONTH, focus.repo.state.value.settings.emergencyPeriod) }
+        rule.onNodeWithTag("tab_0").performClick()
+        rule.onNodeWithTag("home").performScrollToNode(androidx.compose.ui.test.hasText("Notfall-Entsperrungen diesen Monat", substring = true))
+        rule.onNodeWithText("Notfall-Entsperrungen diesen Monat", substring = true).assertIsDisplayed()
+    }
 }
+

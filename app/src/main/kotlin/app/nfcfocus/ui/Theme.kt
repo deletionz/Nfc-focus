@@ -48,7 +48,7 @@ private val Colors = darkColorScheme(
     primary = Palette.Blue, onPrimary = Palette.OnBlue,
     primaryContainer = Palette.BlueDeep, onPrimaryContainer = Color(0xFFDDE0FF),
     secondary = Palette.Sand, onSecondary = Color(0xFF2A2418),
-    secondaryContainer = Palette.ContainerHigh, onSecondaryContainer = Palette.Text,
+    secondaryContainer = Color(0xFF2E3466), onSecondaryContainer = Color(0xFFDDE0FF), // ausgewählte Chips deutlich sichtbar
     tertiary = Palette.Clay, onTertiary = Color(0xFF1C1540),
     tertiaryContainer = Palette.SandDeep, onTertiaryContainer = Color(0xFFF0E3CC),
     error = Palette.Coral, onError = Color(0xFF3A1610),

@@ -135,7 +135,7 @@ class FocusEngineTest {
     }
 
     @Test fun `notfall kontingent pro Monat`() {
-        var s = base()
+        var s = base().let { it.copy(settings = it.settings.copy(emergencyPeriod = EmergencyPeriod.MONTH)) }
         assertEquals(listOf(Effect.NothingLocked), s.on(Event.EmergencyUnlock).effects)
         repeat(3) { i ->
             s = s.on(Event.TagScanned(TAG)).state
@@ -325,6 +325,34 @@ class FocusEngineTest {
         val decoded = EngineState.decode(s.encode().replace(",\"packages\":null", ""))
         assertEquals(null, decoded.profile("default")!!.schedules.single().packages)
         assertTrue(engine.decide(decoded, IG, now) is Decision.Block)
+    }
+
+    @Test fun `notfall kontingent pro woche (standard)`() {
+        var s = base()
+        assertEquals(EmergencyPeriod.WEEK, s.settings.emergencyPeriod)
+        repeat(3) { s = s.on(Event.TagScanned(TAG)).state; s = s.on(Event.EmergencyUnlock).state }
+        s = s.on(Event.TagScanned(TAG)).state
+        assertEquals(listOf(Effect.EmergencyExhausted), s.on(Event.EmergencyUnlock).effects)
+        // Mo 30.11. -> So 06.12. noch dieselbe Woche, Mo 07.12. 00:00 neue Woche
+        assertEquals(0, engine.emergencyRemaining(s, t(2026, 12, 6, 23, 59)))
+        assertEquals(3, engine.emergencyRemaining(s, t(2026, 12, 7, 0, 0)))
+        // Jahreswechsel: ISO-Woche (Mo 28.12.2026 – So 03.01.2027 = 2026-W53)
+        assertEquals(engine.emergencyRemaining(s, t(2026, 12, 28, 12)), engine.emergencyRemaining(s, LocalDateTime.of(2027, 1, 3, 12, 0).atZone(zone).toInstant().toEpochMilli()))
+    }
+
+    @Test fun `zeitraum wechseln waehrend sperre verboten`() {
+        val locked = base().on(Event.TagScanned(TAG)).state
+        assertEquals(listOf(Effect.Error(FocusEngine.LOCKED_EDIT)),
+            locked.on(Event.UpdateSettings(locked.settings.copy(emergencyPeriod = EmergencyPeriod.MONTH))).effects)
+        val free = base()
+        assertTrue(free.on(Event.UpdateSettings(free.settings.copy(emergencyPeriod = EmergencyPeriod.MONTH))).effects.isEmpty())
+    }
+
+    @Test fun `alter speicherstand ohne zeitraum wird woechentlich`() {
+        val json = base().encode()
+        val stripped = Regex(",?\"emergencyPeriod\":\"[A-Z]+\"").replace(json, "")
+        assertTrue("emergencyPeriod" !in stripped)
+        assertEquals(EmergencyPeriod.WEEK, EngineState.decode(stripped).settings.emergencyPeriod)
     }
 }
 

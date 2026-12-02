@@ -87,7 +87,17 @@ fun SettingsScreen(modifier: Modifier, resumeTick: Int = 0) {
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text("Notfall-Entsperrungen pro Monat", style = MaterialTheme.typography.titleMedium)
+        Text("Notfall-Entsperrungen", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+            app.nfcfocus.core.EmergencyPeriod.entries.forEach { per ->
+                androidx.compose.material3.FilterChip(
+                    selected = s.emergencyPeriod == per,
+                    onClick = { errors.from(repo.dispatch(Event.UpdateSettings(s.copy(emergencyPeriod = per)))) },
+                    label = { Text("pro ${per.label}") },
+                    modifier = Modifier.testTag("period_${per.name}"),
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = {
                 errors.from(repo.dispatch(Event.UpdateSettings(s.copy(emergencyUnlocksPerMonth = (s.emergencyUnlocksPerMonth - 1).coerceAtLeast(0)))))
@@ -97,7 +107,8 @@ fun SettingsScreen(modifier: Modifier, resumeTick: Int = 0) {
                 errors.from(repo.dispatch(Event.UpdateSettings(s.copy(emergencyUnlocksPerMonth = (s.emergencyUnlocksPerMonth + 1).coerceAtMost(10)))))
             }) { Text("+") }
         }
-        Text("Erhöhen ist während einer Sperre nicht möglich.", style = MaterialTheme.typography.bodySmall)
+        Text("Erhöhen oder Zeitraum wechseln ist während einer Sperre nicht möglich. Neue Woche beginnt montags.",
+            style = MaterialTheme.typography.bodySmall)
 
         if (s.features.multipleProfiles) {
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

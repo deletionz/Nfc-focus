@@ -171,7 +171,7 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
             }
         }
         item {
-            Text("Notfall-Entsperrungen diesen Monat: ${repo.engine.emergencyRemaining(state, now)} übrig",
+            Text("Notfall-Entsperrungen ${state.settings.emergencyPeriod.current}: ${repo.engine.emergencyRemaining(state, now)} übrig",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 24.dp))
         }

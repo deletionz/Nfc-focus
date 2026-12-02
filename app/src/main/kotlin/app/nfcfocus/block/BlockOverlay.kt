@@ -79,6 +79,7 @@ class BlockOverlay(
                             BlockContent(label, current ?: decision as? Decision.Block,
                                 repo.engine.emergencyRemaining(state, now),
                                 hasTag = state.tags.isNotEmpty(),
+                                periodText = state.settings.emergencyPeriod.current,
                                 stats = FocusStats(repo.engine.focusMillisToday(state, now),
                                     repo.engine.currentStreak(state, now), repo.engine.blockedAttemptsToday(state, now)),
                                 quote = quoteFor(pkg, java.time.LocalDate.now().toString()),

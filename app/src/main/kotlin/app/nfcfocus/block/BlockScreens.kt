@@ -109,6 +109,7 @@ fun BlockContent(
     block: Decision.Block?,
     emergencyRemaining: Int,
     hasTag: Boolean,
+    periodText: String = "diese Woche",
     stats: FocusStats,
     quote: String,
     onHome: () -> Unit,
@@ -141,7 +142,7 @@ fun BlockContent(
                     Text("Notfall-Entsperrung ($emergencyRemaining übrig)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                Text("Alle Sperren aufheben? Das verbraucht 1 von $emergencyRemaining Notfall-Entsperrungen diesen Monat.",
+                Text("Alle Sperren aufheben? Das verbraucht 1 von $emergencyRemaining Notfall-Entsperrungen $periodText.",
                     textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = { info = onEmergency(); confirm = false }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
