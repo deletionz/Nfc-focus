@@ -19,7 +19,7 @@ Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 ### C – Benachrichtigungs-Stille
 - [x] Einstellungen → Benachrichtigungs-Stille an → „Zugriff erteilen“ klappt
 - [x] Timer 15 min → Benachrichtigung einer gesperrten App (z. B. Insta-DM) kommt **nicht** während der Sperre
-- [ ] … und erscheint kurz nach Sperr-Ende
+- [x] … und erscheint kurz nach Sperr-Ende
 - [ ] Gegenprobe: Anruf / WhatsApp (nicht gesperrt) kommt normal durch
 - [ ] Pro App (0.5.2): gesperrte App → Regler-Symbol → „zurückhalten“ aus → Glocke erscheint → Benachrichtigung kommt trotz Sperre
 
@@ -81,7 +81,7 @@ Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 | Neues App-Icon im Launcher | 0.5.0 |
 | Timer 6 h / 8 h / „Bis …“ auswählbar | 0.5.3 |
 | Zeitplan: eigene App-Auswahl einstellbar | 0.5.4 |
-| Benachrichtigungs-Stille hält Benachrichtigungen während der Sperre zurück | 0.5.x |
+| Benachrichtigungs-Stille: zurückgehalten während Sperre, kommen danach wieder | 0.5.x |
 
 ## Nicht nötig
 
