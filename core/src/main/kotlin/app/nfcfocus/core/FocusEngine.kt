@@ -131,9 +131,7 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
     fun decide(state: EngineState, pkg: String, now: Long): Decision {
         val s = rollOver(state, now)
         for (p in s.profiles) {
-            if (pkg in p.blockedPackages) {
-                lockStatus(s, p, now)?.let { return Decision.Block(p.id, it.reason, it.until) }
-            }
+            lockFor(s, p, pkg, now)?.let { return Decision.Block(p.id, it.reason, it.until) }
         }
         if (s.settings.features.dailyLimits) {
             val used = s.usage.millis[pkg] ?: 0
@@ -159,8 +157,8 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         if (!state.settings.features.notificationSilence) return null
         var until: Long? = null
         for (p in state.profiles) {
-            if (pkg !in p.blockedPackages || pkg in p.notificationsAllowed) continue
-            val st = lockStatus(state, p, now) ?: continue
+            if (pkg in p.notificationsAllowed) continue
+            val st = lockFor(state, p, pkg, now) ?: continue
             val end = st.until ?: (now + SILENCE_CHUNK_MS)
             until = maxOf(until ?: end, end)
         }
@@ -209,25 +207,48 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
     }
 
     /** Aktuelles Zeitplan-Fenster (start, end) in epoch ms oder null. */
-    fun activeWindow(profile: Profile, now: Long): Pair<Long, Long>? {
+    fun activeWindow(profile: Profile, now: Long): Pair<Long, Long>? =
+        activeSchedules(profile, now).maxByOrNull { it.end }?.let { it.start to it.end }
+
+    data class ActiveSchedule(val schedule: Schedule, val start: Long, val end: Long)
+
+    /** Alle gerade laufenden Zeitplan-Fenster eines Profils (Wanduhr-basiert, DST-sicher). */
+    fun activeSchedules(profile: Profile, now: Long): List<ActiveSchedule> {
         val zdt = Instant.ofEpochMilli(now).atZone(zone)
-        var best: Pair<Long, Long>? = null
+        val out = mutableListOf<ActiveSchedule>()
         for (sch in profile.schedules) {
             if (!sch.enabled) continue
             // Fenster, das heute oder gestern begonnen hat
             for (offset in 0L..1L) {
                 val startDay = zdt.toLocalDate().minusDays(offset)
                 if (startDay.dayOfWeek.value !in sch.days) continue
-                // Wanduhrzeit (LocalDateTime) statt Dauer addieren -> korrekt bei Zeitumstellung
                 val endDay = if (sch.endMinute <= sch.startMinute) startDay.plusDays(1) else startDay
-                val start = startDay.atTime(sch.startMinute / 60, sch.startMinute % 60).atZone(zone)
-                val end = endDay.atTime(sch.endMinute / 60, sch.endMinute % 60).atZone(zone)
-                val st = start.toInstant().toEpochMilli(); val en = end.toInstant().toEpochMilli()
-                if (now in st until en && (best == null || en > best.second)) best = st to en
+                val st = startDay.atTime(sch.startMinute / 60, sch.startMinute % 60).atZone(zone).toInstant().toEpochMilli()
+                val en = endDay.atTime(sch.endMinute / 60, sch.endMinute % 60).atZone(zone).toInstant().toEpochMilli()
+                if (now in st until en) out += ActiveSchedule(sch, st, en)
             }
         }
-        return best
+        return out
     }
+
+    /** Sperre, die konkret für [pkg] gilt: Tag/Timer nutzen die Sperrliste, Zeitpläne ggf. ihre eigene Auswahl. */
+    fun lockFor(state: EngineState, p: Profile, pkg: String, now: Long): LockStatus? {
+        val rt = state.runtimeOf(p.id)
+        rt.manualLock?.let { ml ->
+            if ((ml.until == null || ml.until > now) && pkg in p.blockedPackages) {
+                return LockStatus(if (ml.source == LockSource.TAG) LockReason.TAG else LockReason.TIMER, ml.until)
+            }
+        }
+        if (state.settings.features.schedules && (rt.scheduleReleasedUntil == null || rt.scheduleReleasedUntil <= now)) {
+            val end = activeSchedules(p, now).filter { pkg in (it.schedule.packages ?: p.blockedPackages) }.maxOfOrNull { it.end }
+            if (end != null) return LockStatus(LockReason.SCHEDULE, end)
+        }
+        return null
+    }
+
+    /** Apps, die gerade durch Zeitpläne gesperrt sind (für Anzeige). */
+    fun scheduledApps(state: EngineState, p: Profile, now: Long): Set<String> =
+        activeSchedules(p, now).flatMap { it.schedule.packages ?: p.blockedPackages }.toSet()
 
     /** Würde die Änderung den Schutz abschwächen? Während einer Sperre nur Verschärfungen erlaubt. */
     private fun loosens(old: Profile, new: Profile): Boolean =

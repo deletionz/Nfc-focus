@@ -1,6 +1,6 @@
 # Testplan – Gerätetests (Samsung S24, Android 17)
 
-Version: **0.5.3** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
+Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
 
 ## 1. Sofort (~10 min)
 
@@ -40,6 +40,11 @@ Version: **0.5.3** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 - [ ] Restzeit-Ring in der Fokus-Karte läuft runter
 - [ ] Wochenstatistik zeigt Balken (nach einigen Tagen Nutzung)
 - [ ] Nach Admin-Update 0.5.1: nur noch 2 Icons (NFC Focus + Tag-Writer)
+
+### I – Zeitplan mit eigener App-Auswahl (0.5.4)
+- [ ] Zeitplan → „Eigene Auswahl“ → Apps wählen → Karte zeigt „Apps: …“
+- [ ] Während des Zeitplans: ausgewählte Apps gesperrt, andere Apps der Sperrliste frei
+- [ ] Timer/Tag-Sperre sperrt weiterhin die normale Sperrliste
 
 ## 3. Sobald die NTAG215-Tags da sind
 

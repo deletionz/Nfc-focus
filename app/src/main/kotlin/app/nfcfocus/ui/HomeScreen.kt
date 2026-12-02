@@ -113,7 +113,8 @@ fun HomeScreen(modifier: Modifier, resumeTick: Int, onError: (String) -> Unit) {
             FocusHero(
                 remaining = range?.let { (start, end) -> RemainingTime(end - now, end - start) },
                 name = if (state.profiles.size > 1) p.name else null,
-                status = status, appCount = p.blockedPackages.size, hasTag = state.tags.isNotEmpty(), now = now,
+                status = status,
+                appCount = if (status?.reason == LockReason.SCHEDULE) repo.engine.scheduledApps(state, p, now).size else p.blockedPackages.size, hasTag = state.tags.isNotEmpty(), now = now,
                 showTimer = status == null && state.settings.features.timerLock,
                 onTimer = { timerDialog = true },
                 onQuick = { min ->

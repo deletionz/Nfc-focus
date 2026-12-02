@@ -39,6 +39,8 @@ data class Schedule(
     val startMinute: Int,
     val endMinute: Int,
     val enabled: Boolean = true,
+    /** Eigene App-Auswahl für diesen Zeitplan; null = Sperrliste des Profils. */
+    val packages: Set<String>? = null,
 ) {
     init {
         require(days.all { it in 1..7 }) { "Tage müssen 1..7 sein" }

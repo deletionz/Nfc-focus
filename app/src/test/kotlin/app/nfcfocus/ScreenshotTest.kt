@@ -197,7 +197,19 @@ class HomeScreenshotTest {
         }
     }
 
-    @Test fun zeitplaene() = tab(2, "zeitplaene")
+    @Test fun zeitplaene() {
+        val r = androidx.test.core.app.ApplicationProvider.getApplicationContext<FocusApp>().repo
+        prepare(locked = false)
+        r.dispatch(app.nfcfocus.core.Event.UpsertProfile(r.state.value.profiles.first().copy(schedules = listOf(
+            app.nfcfocus.core.Schedule("w", (1..5).toSet(), 9 * 60, 17 * 60),
+            app.nfcfocus.core.Schedule("n", (1..7).toSet(), 22 * 60, 7 * 60,
+                packages = setOf("com.google.android.youtube", "com.supercell.clashroyale", "com.zhiliaoapp.musically", "com.netflix.mediaclient")),
+        ))))
+        androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use {
+            rule.onNode(androidx.compose.ui.test.hasTestTag("tab_2")).performClick()
+            capture("zeitplaene")
+        }
+    }
     @Test fun einstellungen() = tab(3, "einstellungen")
 
     @Test fun einrichtung() {

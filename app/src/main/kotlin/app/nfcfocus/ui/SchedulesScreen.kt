@@ -1,6 +1,9 @@
 package app.nfcfocus.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,7 +52,13 @@ fun describeDays(days: Set<Int>): String = when (days) {
 
 @Composable
 fun SchedulesScreen(modifier: Modifier) {
-    val repo = LocalContext.current.focusApp.repo
+    val ctx = LocalContext.current
+    val repo = ctx.focusApp.repo
+    var apps by remember { mutableStateOf<List<app.nfcfocus.data.AppEntry>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        apps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.nfcfocus.data.AppCatalog.launcherApps(ctx) }
+    }
+    val labelOf = { pkg: String -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg.substringAfterLast('.') }
     val state by repo.state.collectAsState()
     val (profile, picker) = rememberProfileSelection(state)
     val errors = rememberErrors()
@@ -68,11 +77,15 @@ fun SchedulesScreen(modifier: Modifier) {
         Spacer(Modifier.padding(top = 8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(profile.schedules, key = { it.id }) { s ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Card(Modifier.fillMaxWidth().testTag("schedule_${s.id}"), shape = MaterialTheme.shapes.large,
+                    colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("${formatMinuteOfDay(s.startMinute)} – ${formatMinuteOfDay(s.endMinute)}", style = MaterialTheme.typography.titleMedium)
+                            Text("${formatMinuteOfDay(s.startMinute)} – ${formatMinuteOfDay(s.endMinute)}", style = MaterialTheme.typography.titleLarge)
                             Text(describeDays(s.days), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(describeApps(s.packages, profile.blockedPackages.size, labelOf),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(top = 2.dp))
                             Row {
                                 TextButton(onClick = { editing = s }) { Text("Bearbeiten") }
                                 TextButton(onClick = {
@@ -95,7 +108,7 @@ fun SchedulesScreen(modifier: Modifier) {
         }
     }
     editing?.let { s ->
-        ScheduleDialog(s, onDismiss = { editing = null }, onSave = { new ->
+        ScheduleDialog(s, apps = apps, blocklist = profile.blockedPackages, onDismiss = { editing = null }, onSave = { new ->
             editing = null
             val list = if (profile.schedules.any { it.id == new.id }) profile.schedules.map { if (it.id == new.id) new else it }
             else profile.schedules + new
@@ -107,8 +120,13 @@ fun SchedulesScreen(modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ScheduleDialog(initial: Schedule, onDismiss: () -> Unit, onSave: (Schedule) -> Unit) {
+private fun ScheduleDialog(
+    initial: Schedule, apps: List<app.nfcfocus.data.AppEntry>, blocklist: Set<String>,
+    onDismiss: () -> Unit, onSave: (Schedule) -> Unit,
+) {
     var days by remember { mutableStateOf(initial.days) }
+    var custom by remember { mutableStateOf(initial.packages) } // null = Sperrliste
+    var pickApps by remember { mutableStateOf(false) }
     var start by remember { mutableIntStateOf(initial.startMinute) }
     var end by remember { mutableIntStateOf(initial.endMinute) }
     var picking by remember { mutableStateOf<String?>(null) }
@@ -129,12 +147,28 @@ private fun ScheduleDialog(initial: Schedule, onDismiss: () -> Unit, onSave: (Sc
                     OutlinedButton(onClick = { picking = "end" }) { Text("Bis ${formatMinuteOfDay(end)}") }
                 }
                 if (end <= start) Text("Endet am Folgetag", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.padding(top = 12.dp))
+                Text("Welche Apps?", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = custom == null, onClick = { custom = null },
+                        label = { Text("Sperrliste (${blocklist.size})") }, modifier = Modifier.testTag("sch_list"))
+                    FilterChip(selected = custom != null, onClick = {
+                        if (custom == null) { custom = blocklist; pickApps = true }
+                    }, label = { Text("Eigene Auswahl") }, modifier = Modifier.testTag("sch_custom"))
+                }
+                custom?.let { sel ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${sel.size} ${if (sel.size == 1) "App" else "Apps"} ausgewählt", Modifier.weight(1f),
+                            color = if (sel.isEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { pickApps = true }, modifier = Modifier.testTag("sch_pick")) { Text("Apps wählen") }
+                    }
+                }
             }
         },
         confirmButton = {
-            TextButton(enabled = days.isNotEmpty(), onClick = {
-                onSave(initial.copy(days = days, startMinute = start, endMinute = end))
-            }) { Text("Speichern") }
+            TextButton(enabled = days.isNotEmpty() && custom?.isEmpty() != true, onClick = {
+                onSave(initial.copy(days = days, startMinute = start, endMinute = end, packages = custom))
+            }, modifier = Modifier.testTag("sch_save")) { Text("Speichern") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
@@ -154,4 +188,50 @@ private fun ScheduleDialog(initial: Schedule, onDismiss: () -> Unit, onSave: (Sc
             },
         )
     }
+
+    if (pickApps) AppPickerDialog(apps, custom ?: emptySet(), onDismiss = { pickApps = false }, onDone = { custom = it; pickApps = false })
+}
+
+fun describeApps(packages: Set<String>?, blocklistSize: Int, label: (String) -> String): String = when {
+    packages == null -> "Apps: Sperrliste ($blocklistSize)"
+    packages.isEmpty() -> "Apps: keine"
+    else -> {
+        val names = packages.map(label).sorted()
+        "Apps: " + names.take(3).joinToString(", ") + if (names.size > 3) " +${names.size - 3}" else ""
+    }
+}
+
+/** App-Auswahl für einen Zeitplan: Suche + Haken. */
+@Composable
+private fun AppPickerDialog(
+    apps: List<app.nfcfocus.data.AppEntry>, initial: Set<String>,
+    onDismiss: () -> Unit, onDone: (Set<String>) -> Unit,
+) {
+    var sel by remember { mutableStateOf(initial) }
+    var q by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Apps für diesen Zeitplan") },
+        text = {
+            Column {
+                androidx.compose.material3.OutlinedTextField(q, { q = it }, label = { Text("Suchen") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.padding(top = 8.dp))
+                val shown = apps.filter { q.isBlank() || it.label.contains(q, true) }
+                    .sortedWith(compareByDescending<app.nfcfocus.data.AppEntry> { it.pkg in initial }.thenBy { it.label.lowercase() })
+                LazyColumn(Modifier.height(360.dp).testTag("sch_applist")) {
+                    items(shown, key = { it.pkg }) { a ->
+                        val checked = a.pkg in sel
+                        Row(Modifier.fillMaxWidth().clickable { sel = if (checked) sel - a.pkg else sel + a.pkg }
+                            .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(a.label, Modifier.weight(1f))
+                            androidx.compose.material3.Checkbox(checked, { sel = if (checked) sel - a.pkg else sel + a.pkg })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(sel) }, modifier = Modifier.testTag("sch_pick_done")) { Text("Fertig (${sel.size})") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }

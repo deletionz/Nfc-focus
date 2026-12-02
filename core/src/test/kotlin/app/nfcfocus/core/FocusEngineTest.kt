@@ -290,5 +290,41 @@ class FocusEngineTest {
         val legacy = EngineState.decode(stripped)
         assertEquals(now + FocusEngine.SILENCE_CHUNK_MS, engine.silenceUntil(legacy, "com.whatsapp", now))
     }
+
+    @Test fun `zeitplan mit eigener app-auswahl`() {
+        val YT = "com.google.android.youtube"; val GAME = "com.supercell.clashroyale"
+        // Sperrliste: nur IG. Nacht-Zeitplan 22-7: YouTube + Spiel. Arbeit 9-17: Sperrliste.
+        val night = Schedule("n", (1..7).toSet(), 22 * 60, 7 * 60, packages = setOf(YT, GAME))
+        val work = Schedule("w", (1..5).toSet(), 9 * 60, 17 * 60)
+        val s = base(schedules = listOf(night, work))
+        val noon = t(2026, 11, 30, 12); val late = t(2026, 11, 30, 23)
+        // Arbeit: Sperrliste
+        assertTrue(engine.decide(s, IG, noon) is Decision.Block)
+        assertEquals(Decision.Allow, engine.decide(s, YT, noon))
+        // Nacht: nur eigene Auswahl
+        assertEquals(Decision.Allow, engine.decide(s, IG, late))
+        val yt = engine.decide(s, YT, late) as Decision.Block
+        assertEquals(LockReason.SCHEDULE, yt.reason); assertEquals(t(2026, 12, 1, 7), yt.until)
+        assertTrue(engine.decide(s, GAME, late) is Decision.Block)
+        assertEquals(setOf(YT, GAME), engine.scheduledApps(s, s.profile("default")!!, late))
+        // Tag-Sperre nutzt weiterhin die Sperrliste, nicht die Zeitplan-Auswahl
+        val tag = s.on(Event.TagScanned(TAG), t(2026, 11, 30, 20)).state
+        assertTrue(engine.decide(tag, IG, t(2026, 11, 30, 20)) is Decision.Block)
+        assertEquals(Decision.Allow, engine.decide(tag, YT, t(2026, 11, 30, 20)))
+        // Tag-Scan während Nacht-Zeitplan hebt das Fenster auf
+        val released = s.on(Event.TagScanned(TAG), late).state
+        assertEquals(Decision.Allow, engine.decide(released, YT, t(2026, 12, 1, 2)))
+        // Stille folgt der Zeitplan-Auswahl
+        val sil = s.copy(settings = s.settings.copy(features = s.settings.features.copy(notificationSilence = true)))
+        assertEquals(t(2026, 12, 1, 7), engine.silenceUntil(sil, YT, late))
+        assertNull(engine.silenceUntil(sil, IG, late))
+    }
+
+    @Test fun `alter zeitplan ohne app-auswahl bleibt kompatibel`() {
+        val s = base(schedules = listOf(Schedule("a", (1..7).toSet(), 0, 0)))
+        val decoded = EngineState.decode(s.encode().replace(",\"packages\":null", ""))
+        assertEquals(null, decoded.profile("default")!!.schedules.single().packages)
+        assertTrue(engine.decide(decoded, IG, now) is Decision.Block)
+    }
 }
 
