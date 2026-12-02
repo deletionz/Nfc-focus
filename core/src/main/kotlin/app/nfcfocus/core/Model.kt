@@ -58,6 +58,8 @@ data class Profile(
     val mindfulPausePackages: Set<String> = emptySet(),
     /** Gekoppelte Tags (UID hex), die dieses Profil toggeln. */
     val tagIds: Set<String> = emptySet(),
+    /** Gesperrte Apps, deren Benachrichtigungen trotz Sperre durchkommen (Ausnahmen der Benachrichtigungs-Stille). */
+    val notificationsAllowed: Set<String> = emptySet(),
 )
 
 @Serializable

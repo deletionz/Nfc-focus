@@ -159,7 +159,7 @@ class FocusEngine(private val zone: ZoneId = ZoneId.systemDefault()) {
         if (!state.settings.features.notificationSilence) return null
         var until: Long? = null
         for (p in state.profiles) {
-            if (pkg !in p.blockedPackages) continue
+            if (pkg !in p.blockedPackages || pkg in p.notificationsAllowed) continue
             val st = lockStatus(state, p, now) ?: continue
             val end = st.until ?: (now + SILENCE_CHUNK_MS)
             until = maxOf(until ?: end, end)

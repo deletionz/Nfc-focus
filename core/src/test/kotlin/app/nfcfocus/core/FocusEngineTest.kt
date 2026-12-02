@@ -274,5 +274,21 @@ class FocusEngineTest {
         // Zukunft zählt nicht: Tag nach "now" = 0
         assertEquals(0L, engine.focusMillisOn(s, java.time.LocalDate.of(2026, 12, 1), now))
     }
+
+    @Test fun `stille pro app abschaltbar`() {
+        var s = base(features = FeatureFlags(notificationSilence = true))
+        s = s.on(Event.UpsertProfile(s.profile("default")!!.copy(
+            blockedPackages = setOf(IG, "com.whatsapp"), notificationsAllowed = setOf("com.whatsapp")))).state
+        val locked = s.on(Event.TagScanned(TAG)).state
+        assertEquals(now + FocusEngine.SILENCE_CHUNK_MS, engine.silenceUntil(locked, IG, now))
+        assertNull(engine.silenceUntil(locked, "com.whatsapp", now)) // Ausnahme: Benachrichtigungen kommen durch
+        assertTrue(engine.decide(locked, "com.whatsapp", now) is Decision.Block) // App bleibt trotzdem gesperrt
+        // Alte gespeicherte Zustände ohne das Feld: alles wie bisher
+        val json = locked.encode()
+        val stripped = Regex(",?\"notificationsAllowed\":\\[[^\\]]*\\]").replace(json, "")
+        assertTrue(stripped != json && "notificationsAllowed" !in stripped)
+        val legacy = EngineState.decode(stripped)
+        assertEquals(now + FocusEngine.SILENCE_CHUNK_MS, engine.silenceUntil(legacy, "com.whatsapp", now))
+    }
 }
 

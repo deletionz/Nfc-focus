@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -95,12 +96,17 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
                             Text(a.pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         val f = state.settings.features
-                        if (f.dailyLimits || f.mindfulPause) {
+                        val silenceOption = f.notificationSilence && checked
+                        if (f.dailyLimits || f.mindfulPause || silenceOption) {
                             val lim = profile.dailyLimitsMinutes[a.pkg]
                             val pause = a.pkg in profile.mindfulPausePackages
                             if (lim != null) Text("${lim}m", style = MaterialTheme.typography.labelSmall)
                             if (pause) Icon(Icons.Filled.SelfImprovement, "Pause", Modifier.size(18.dp))
-                            IconButton(onClick = { options = a }) { Icon(Icons.Filled.Tune, "Optionen") }
+                            // Glocke = Benachrichtigungen kommen trotz Sperre durch
+                            if (silenceOption && a.pkg in profile.notificationsAllowed) Icon(
+                                Icons.Filled.NotificationsActive, "Benachrichtigungen erlaubt",
+                                Modifier.size(18.dp).testTag("bell_${a.pkg}"), tint = MaterialTheme.colorScheme.secondary)
+                            IconButton(onClick = { options = a }, modifier = Modifier.testTag("opts_${a.pkg}")) { Icon(Icons.Filled.Tune, "Optionen") }
                         }
                         Checkbox(checked, { toggle() })
                     }
@@ -127,12 +133,16 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
             pause = a.pkg in profile.mindfulPausePackages,
             showLimit = state.settings.features.dailyLimits,
             showPause = state.settings.features.mindfulPause,
+            silence = a.pkg !in profile.notificationsAllowed,
+            showSilence = state.settings.features.notificationSilence && a.pkg in profile.blockedPackages,
             onDismiss = { options = null },
-            onSave = { lim, pause ->
+            onSave = { lim, pause, silence ->
                 options = null
                 val limits = if (lim == null) profile.dailyLimitsMinutes - a.pkg else profile.dailyLimitsMinutes + (a.pkg to lim)
                 val pauses = if (pause) profile.mindfulPausePackages + a.pkg else profile.mindfulPausePackages - a.pkg
-                errors.from(repo.dispatch(Event.UpsertProfile(profile.copy(dailyLimitsMinutes = limits, mindfulPausePackages = pauses))))
+                val allowed = if (silence) profile.notificationsAllowed - a.pkg else profile.notificationsAllowed + a.pkg
+                errors.from(repo.dispatch(Event.UpsertProfile(profile.copy(
+                    dailyLimitsMinutes = limits, mindfulPausePackages = pauses, notificationsAllowed = allowed))))
             },
         )
     }
@@ -143,10 +153,12 @@ fun AppsScreen(modifier: Modifier, embedded: Boolean = false) {
 @Composable
 private fun AppOptionsDialog(
     label: String, limit: Int?, pause: Boolean, showLimit: Boolean, showPause: Boolean,
-    onDismiss: () -> Unit, onSave: (Int?, Boolean) -> Unit,
+    silence: Boolean, showSilence: Boolean,
+    onDismiss: () -> Unit, onSave: (Int?, Boolean, Boolean) -> Unit,
 ) {
     var lim by remember { mutableStateOf(limit) }
     var p by remember { mutableStateOf(pause) }
+    var sil by remember { mutableStateOf(silence) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(label) },
@@ -164,9 +176,17 @@ private fun AppOptionsDialog(
                     Text("Achtsamkeits-Pause vor dem Öffnen", Modifier.weight(1f))
                     Switch(p, { p = it })
                 }
+                if (showSilence) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Benachrichtigungen während der Sperre zurückhalten")
+                        Text(if (sil) "Kommen erst nach der Sperre" else "Kommen trotz Sperre sofort durch",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(sil, { sil = it }, modifier = Modifier.testTag("silence_switch"))
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(lim, p) }) { Text("Speichern") } },
+        confirmButton = { TextButton(onClick = { onSave(lim, p, sil) }, modifier = Modifier.testTag("options_save")) { Text("Speichern") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }

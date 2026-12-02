@@ -180,11 +180,20 @@ class HomeScreenshotTest {
             spm.addResolveInfoForIntent(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), ri)
         }
         prepare(locked = false)
+        val r = androidx.test.core.app.ApplicationProvider.getApplicationContext<FocusApp>().repo
+        r.dispatch(app.nfcfocus.core.Event.UpdateSettings(r.state.value.settings.copy(
+            features = r.state.value.settings.features.copy(notificationSilence = true))))
+        r.dispatch(app.nfcfocus.core.Event.UpsertProfile(r.state.value.profiles.first().let {
+            it.copy(blockedPackages = it.blockedPackages + "com.whatsapp", notificationsAllowed = setOf("com.whatsapp")) }))
         androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use {
             rule.onNode(androidx.compose.ui.test.hasTestTag("tab_1")).performClick()
             // Liste lädt im Hintergrund (IO) – warten, bis Einträge da sind
             rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Instagram")).fetchSemanticsNodes().isNotEmpty() }
             capture("apps")
+            rule.onNode(androidx.compose.ui.test.hasTestTag("opts_com.whatsapp")).performClick()
+            rule.waitForIdle()
+            val bmp = rule.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap()
+            File("build/screenshots").resolve("apps_optionen.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 

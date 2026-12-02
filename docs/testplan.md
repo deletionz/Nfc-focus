@@ -1,6 +1,6 @@
 # Testplan – Gerätetests (Samsung S24, Android 17)
 
-Version: **0.5.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
+Version: **0.5.2** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
 
 ## 1. Sofort (~10 min)
 
@@ -21,6 +21,7 @@ Version: **0.5.1** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 - [ ] Timer 15 min → Benachrichtigung einer gesperrten App (z. B. Insta-DM) kommt **nicht** während der Sperre
 - [ ] … und erscheint kurz nach Sperr-Ende
 - [ ] Gegenprobe: Anruf / WhatsApp (nicht gesperrt) kommt normal durch
+- [ ] Pro App (0.5.2): gesperrte App → Regler-Symbol → „zurückhalten“ aus → Glocke erscheint → Benachrichtigung kommt trotz Sperre
 
 ### D – Tageslimit
 - [ ] Einstellungen → Tageslimits an
