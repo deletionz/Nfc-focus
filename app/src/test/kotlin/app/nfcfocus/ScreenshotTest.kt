@@ -160,7 +160,7 @@ class HomeScreenshotTest {
         prepare(locked = false)
         androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java).use {
             rule.onNode(androidx.compose.ui.test.hasTestTag("timer_more")).performClick()
-            rule.onNode(androidx.compose.ui.test.hasTestTag("dur_90")).performClick()
+            rule.onNode(androidx.compose.ui.test.hasTestTag("dur_480")).performClick()
             capture("timer_sheet")
         }
     }

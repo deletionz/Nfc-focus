@@ -337,8 +337,12 @@ private fun open(ctx: Context, i: Intent) = runCatching { ctx.startActivity(i.ad
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun TimerDialog(serviceOff: Boolean, onDismiss: () -> Unit, onStart: (Int) -> Unit) {
-    val options = listOf(15, 25, 30, 45, 60, 90, 120, 180, 240)
+    // Bis 8 h + "Bis …" (Uhrzeit) für lange Arbeitsblöcke
+    val options = listOf(15, 25, 30, 45, 60, 90, 120, 180, 240, 360, 480)
     var sel by remember { mutableStateOf(60) }
+    var untilClock by remember { mutableStateOf<Pair<Int, Int>?>(null) } // gewählte Uhrzeit (h, min)
+    var pickTime by remember { mutableStateOf(false) }
+    val minutes = untilClock?.let { (h, m) -> minutesUntilClock(System.currentTimeMillis(), h, m) } ?: sel
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         // Direkt ganz öffnen – sonst liegt "Fokus starten" unter dem Bildschirmrand
@@ -357,17 +361,24 @@ private fun TimerDialog(serviceOff: Boolean, onDismiss: () -> Unit, onStart: (In
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(20.dp))
-            options.chunked(3).forEach { row ->
+            (options.map<Int, Int?> { it } + listOf<Int?>(null)).chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                     row.forEach { m ->
-                        val selected = sel == m
+                        val selected = if (m == null) untilClock != null else untilClock == null && sel == m
                         Box(
                             Modifier.weight(1f).height(64.dp).clip(MaterialTheme.shapes.medium)
                                 .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable { sel = m }.testTag("dur_$m"),
+                                .clickable { if (m == null) pickTime = true else { sel = m; untilClock = null } }
+                                .testTag(if (m == null) "dur_until" else "dur_$m"),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(if (m < 60) "$m min" else if (m % 60 == 0) "${m / 60} h" else "${m / 60}:${"%02d".format(m % 60)} h",
+                            Text(
+                                when {
+                                    m == null -> untilClock?.let { (h, mm) -> "bis %02d:%02d".format(h, mm) } ?: "Bis …"
+                                    m < 60 -> "$m min"
+                                    m % 60 == 0 -> "${m / 60} h"
+                                    else -> "${m / 60}:${"%02d".format(m % 60)} h"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                         }
@@ -375,15 +386,35 @@ private fun TimerDialog(serviceOff: Boolean, onDismiss: () -> Unit, onStart: (In
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text("Gesperrt bis ${formatTime(System.currentTimeMillis() + sel * 60_000L)}",
+            Text("Gesperrt bis ${formatTime(System.currentTimeMillis() + minutes * 60_000L)} · ${formatDuration(minutes * 60_000L)}",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onStart(sel) }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("timer_start")) {
+            Button(onClick = { onStart(minutes) }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("timer_start")) {
                 Text("Fokus starten")
             }
         }
     }
+    if (pickTime) {
+        val start = java.time.LocalTime.now().plusHours(2).withMinute(0)
+        val tp = androidx.compose.material3.rememberTimePickerState(
+            untilClock?.first ?: start.hour, untilClock?.second ?: 0, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { pickTime = false },
+            title = { Text("Gesperrt bis …") },
+            text = { androidx.compose.material3.TimePicker(tp) },
+            confirmButton = { TextButton(onClick = { untilClock = tp.hour to tp.minute; pickTime = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Abbrechen") } },
+        )
+    }
+}
+
+/** Minuten bis zur nächsten Uhrzeit [hour]:[minute] (heute oder morgen), mindestens 1. Wanduhr-basiert (DST-sicher). */
+fun minutesUntilClock(nowMs: Long, hour: Int, minute: Int, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Int {
+    val now = java.time.Instant.ofEpochMilli(nowMs).atZone(zone)
+    var target = now.toLocalDate().atTime(hour, minute).atZone(zone)
+    if (!target.isAfter(now)) target = target.plusDays(1)
+    return ((target.toInstant().toEpochMilli() - nowMs + 59_999) / 60_000).toInt().coerceAtLeast(1)
 }
 
 @Composable

@@ -1,6 +1,6 @@
 # Testplan – Gerätetests (Samsung S24, Android 17)
 
-Version: **0.5.2** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
+Version: **0.5.3** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
 
 ## 1. Sofort (~10 min)
 
@@ -36,6 +36,7 @@ Version: **0.5.2** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 ### H – Design 0.5.x
 - [ ] Schnellwahl 25 min / 1 h / 2 h startet Sperre direkt
 - [ ] „Andere Dauer …“ öffnet Auswahl vollständig, „Fokus starten“ sichtbar
+- [ ] 6 h / 8 h und „Bis …“ (Uhrzeit wählen) starten korrekt, Endzeit stimmt (0.5.3)
 - [ ] Restzeit-Ring in der Fokus-Karte läuft runter
 - [ ] Wochenstatistik zeigt Balken (nach einigen Tagen Nutzung)
 - [ ] Nach Admin-Update 0.5.1: nur noch 2 Icons (NFC Focus + Tag-Writer)
