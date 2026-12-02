@@ -36,13 +36,14 @@ Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 ### H – Design 0.5.x
 - [ ] Schnellwahl 25 min / 1 h / 2 h startet Sperre direkt
 - [ ] „Andere Dauer …“ öffnet Auswahl vollständig, „Fokus starten“ sichtbar
-- [ ] 6 h / 8 h und „Bis …“ (Uhrzeit wählen) starten korrekt, Endzeit stimmt (0.5.3)
+- [x] 6 h / 8 h und „Bis …“ (Uhrzeit wählen) auswählbar (0.5.3)
+- [ ] … und starten korrekt, Endzeit stimmt
 - [ ] Restzeit-Ring in der Fokus-Karte läuft runter
 - [ ] Wochenstatistik zeigt Balken (nach einigen Tagen Nutzung)
 - [ ] Nach Admin-Update 0.5.1: nur noch 2 Icons (NFC Focus + Tag-Writer)
 
 ### I – Zeitplan mit eigener App-Auswahl (0.5.4)
-- [ ] Zeitplan → „Eigene Auswahl“ → Apps wählen → Karte zeigt „Apps: …“
+- [x] Zeitplan → „Eigene Auswahl“ → Apps wählen → Karte zeigt „Apps: …“
 - [ ] Während des Zeitplans: ausgewählte Apps gesperrt, andere Apps der Sperrliste frei
 - [ ] Timer/Tag-Sperre sperrt weiterhin die normale Sperrliste
 
@@ -78,6 +79,8 @@ Version: **0.5.4** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 | Zeitpläne | 0.2.2 |
 | Zeitplan beginnt während App offen ist → sofort gesperrt | 0.5.0 |
 | Neues App-Icon im Launcher | 0.5.0 |
+| Timer 6 h / 8 h / „Bis …“ auswählbar | 0.5.3 |
+| Zeitplan: eigene App-Auswahl einstellbar | 0.5.4 |
 
 ## Nicht nötig
 
