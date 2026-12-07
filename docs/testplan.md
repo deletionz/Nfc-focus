@@ -1,6 +1,6 @@
 # Testplan – Gerätetests (Samsung S24, Android 17)
 
-Version: **0.5.6** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
+Version: **0.5.7** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachrichtigung kam trotzdem“ + Screenshot.
 
 ## 1. Sofort (~10 min)
 
@@ -52,6 +52,11 @@ Version: **0.5.6** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 - [ ] Startseite unten: „Notfall-Entsperrungen diese Woche: X übrig“
 - [ ] Nach Notfall-Entsperrung zählt es runter; am Montag wieder voll
 
+### K – Instagram scheint hinter Navigationsleiste durch (Fix 0.5.7)
+- [ ] Startseite → Einrichtung → „Sperre deckt ganzen Bildschirm ab“ → Öffnen → erlauben
+- [ ] Instagram während Sperre öffnen: unten hinter den Tasten nichts mehr von Instagram sichtbar
+- [ ] Home / Zurück / Übersicht weiterhin bedienbar
+
 ## 3. Sobald die NTAG215-Tags da sind
 
 ### F – Tag-Writer & Tag-Funktion
@@ -102,3 +107,4 @@ Version: **0.5.6** · Rückmeldung an Claude z. B. „A ok“ oder „C: Benachr
 | 0.1.6 | Navigationsleiste sichtbar, aber nicht bedienbar | 0.1.7 FLAG_NOT_TOUCH_MODAL |
 | 0.3.0 | Achtsamkeits-Pause mitten in der App | 0.3.1 nur beim Öffnen |
 | 0.5.0 | Admin-APK erzeugt 2 zusätzliche Icons | 0.5.1 Admin nur Tag-Writer |
+| 0.5.6 | Instagram hinter durchsichtiger Navigationsleiste sichtbar | 0.5.7 Hintergrund-Fenster (optional „Über anderen Apps“) |

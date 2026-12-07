@@ -45,6 +45,8 @@ class BlockOverlay(
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var view: FrameLayout? = null
+    /** Undurchsichtiger Hintergrund UNTER Status-/Navigationsleiste, aber über der gesperrten App. */
+    private var backdrop: android.view.View? = null
     private var owner: OverlayOwner? = null
     private var watcher: Job? = null
 
@@ -109,6 +111,9 @@ class BlockOverlay(
 
         val lp = layoutParams()
 
+        // Zuerst der Hintergrund (falls "Über anderen Apps einblenden" erlaubt): verdeckt auch den Bereich
+        // hinter der durchsichtigen Navigationsleiste, ohne deren Tasten zu verdecken.
+        showBackdrop()
         try {
             wm.addView(root, lp)
         } catch (e: Exception) {
@@ -168,11 +173,38 @@ class BlockOverlay(
     fun hide() {
         watcher?.cancel(); watcher = null
         view?.let { runCatching { wm.removeView(it) } }
+        backdrop?.let { runCatching { wm.removeView(it) } }
+        backdrop = null
         owner?.stop()
         view = null; owner = null; shownFor = null
     }
 
     private fun home() { goHome(); hide() }
+
+    @androidx.annotation.VisibleForTesting
+    internal val backdropView: android.view.View? get() = backdrop
+
+    private fun showBackdrop() {
+        if (!canDrawOverlays()) return
+        val v = android.view.View(ctx).apply { setBackgroundColor(android.graphics.Color.parseColor(BACKDROP_COLOR)) }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, // liegt unter den Systemleisten
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.OPAQUE,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            title = "NfcFocusBackdrop"
+            if (android.os.Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0
+            if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        runCatching { wm.addView(v, lp); backdrop = v }
+            .onFailure { android.util.Log.w(TAG, "Hintergrund nicht möglich", it) }
+    }
+
+    private fun canDrawOverlays() = android.provider.Settings.canDrawOverlays(ctx)
 
     fun destroy() { hide(); scope.cancel() }
 
@@ -185,6 +217,8 @@ class BlockOverlay(
 
         private const val TAG = "BlockOverlay"
         const val WINDOW_TITLE = "NfcFocusBlockOverlay"
+        /** = Palette.Background */
+        const val BACKDROP_COLOR = "#0F1019"
     }
 }
 

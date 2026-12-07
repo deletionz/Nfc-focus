@@ -302,6 +302,7 @@ private fun SetupCard(ctx: Context, hasApps: Boolean, hasTag: Boolean) {
         Triple("NFC einschalten", Permissions.nfcEnabled(ctx), Permissions.nfcSettings()),
         Triple("Sperrdienst (Bedienungshilfe) aktivieren", Permissions.accessibilityEnabled(ctx), Permissions.accessibilitySettings()),
         Triple("Akku: „Nicht eingeschränkt“", Permissions.batteryUnrestricted(ctx), Permissions.batterySettings(ctx)),
+        Triple("Sperre deckt ganzen Bildschirm ab („Über anderen Apps“)", Permissions.overlayAllowed(ctx), Permissions.overlaySettings(ctx)),
         Triple("Apps zum Sperren auswählen", hasApps, null),
         Triple("Tag koppeln", hasTag, null),
     )

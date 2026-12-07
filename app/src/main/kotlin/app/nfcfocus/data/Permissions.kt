@@ -27,6 +27,9 @@ object Permissions {
                 ComponentName(ctx, app.nfcfocus.block.NotificationSilencer::class.java).flattenToString())
         else Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
 
+    fun overlayAllowed(ctx: Context) = Settings.canDrawOverlays(ctx)
+    fun overlaySettings(ctx: Context) = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+
     fun nfcEnabled(ctx: Context) = NfcAdapter.getDefaultAdapter(ctx)?.isEnabled == true
     fun nfcAvailable(ctx: Context) = NfcAdapter.getDefaultAdapter(ctx) != null
 

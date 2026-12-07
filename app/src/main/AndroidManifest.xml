@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Optional: Hintergrund hinter der Navigationsleiste, damit die gesperrte App dort nicht durchscheint -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.nfc" android:required="true" />
 
     <!-- Nur Launcher-Apps sichtbar machen (Play-konform statt QUERY_ALL_PACKAGES) -->

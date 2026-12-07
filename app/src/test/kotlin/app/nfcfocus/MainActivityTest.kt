@@ -87,6 +87,7 @@ class MainActivityTest {
     @Test fun `erster offener schritt`() {
         assertEquals(app.nfcfocus.ui.OnboardingStep.ACCESSIBILITY, app.nfcfocus.ui.firstOpenStep(false, false, false, false))
         assertEquals(app.nfcfocus.ui.OnboardingStep.APPS, app.nfcfocus.ui.firstOpenStep(true, true, true, false))
+        assertEquals(app.nfcfocus.ui.OnboardingStep.OVERLAY, app.nfcfocus.ui.firstOpenStep(true, true, true, false, overlay = false))
         assertEquals(app.nfcfocus.ui.OnboardingStep.TAG, app.nfcfocus.ui.firstOpenStep(true, true, true, true))
     }
 

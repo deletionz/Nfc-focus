@@ -115,4 +115,25 @@ class BlockOverlayTest {
         val tag = app.nfcfocus.core.Decision.Block("d", app.nfcfocus.core.LockReason.TAG, null)
         assertTrue(app.nfcfocus.block.unlockHint(tag, hasTag = false).contains("Koppel"))
     }
+
+    @Test fun `hintergrund nur mit overlay-erlaubnis und wird mit entfernt`() {
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+        overlay.show(IG, repo.decide(IG)); idle()
+        assertEquals(null, overlay.backdropView)
+        overlay.hide(); idle()
+
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+        overlay.show(IG, repo.decide(IG)); idle()
+        val bd = overlay.backdropView!!
+        assertTrue(bd.isAttachedToWindow)
+        val lp = bd.layoutParams as WindowManager.LayoutParams
+        assertEquals(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, lp.type)
+        assertTrue("Hintergrund darf keine Touches abfangen", lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        assertEquals(WindowManager.LayoutParams.MATCH_PARENT, lp.height)
+        repo.dispatch(Event.TagScanned("AA")); idle() // entsperren -> beides weg
+        assertFalse(overlay.isShowing)
+        assertFalse(bd.isAttachedToWindow)
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false)
+    }
 }
+

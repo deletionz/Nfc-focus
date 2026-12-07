@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material3.Button
@@ -53,12 +54,13 @@ import app.nfcfocus.focusApp
 import app.nfcfocus.R
 import app.nfcfocus.nfc.PairingRequest
 
-enum class OnboardingStep { WELCOME, ACCESSIBILITY, BATTERY, NFC, APPS, TAG, DONE }
+enum class OnboardingStep { WELCOME, ACCESSIBILITY, BATTERY, OVERLAY, NFC, APPS, TAG, DONE }
 
 /** Erster noch offener Schritt – damit die Einrichtung nach Rückkehr aus den Einstellungen dort weitermacht. */
-fun firstOpenStep(accessibility: Boolean, battery: Boolean, nfc: Boolean, hasApps: Boolean): OnboardingStep = when {
+fun firstOpenStep(accessibility: Boolean, battery: Boolean, nfc: Boolean, hasApps: Boolean, overlay: Boolean = true): OnboardingStep = when {
     !accessibility -> OnboardingStep.ACCESSIBILITY
     !battery -> OnboardingStep.BATTERY
+    !overlay -> OnboardingStep.OVERLAY
     !nfc -> OnboardingStep.NFC
     !hasApps -> OnboardingStep.APPS
     else -> OnboardingStep.TAG
@@ -78,12 +80,14 @@ fun OnboardingScreen(resumeTick: Int, modifier: Modifier = Modifier) {
     val acc = Permissions.accessibilityEnabled(ctx)
     val bat = Permissions.batteryUnrestricted(ctx)
     val nfc = Permissions.nfcEnabled(ctx)
+    val ovl = Permissions.overlayAllowed(ctx)
     val hasApps = state.profiles.any { it.blockedPackages.isNotEmpty() }
 
     // Zurück aus den Einstellungen: erledigte Schritte automatisch überspringen
-    LaunchedEffect(resumeTick, acc, bat, nfc) {
+    LaunchedEffect(resumeTick, acc, bat, nfc, ovl) {
         if (current == OnboardingStep.ACCESSIBILITY && acc) step++
         if (OnboardingStep.entries[step] == OnboardingStep.BATTERY && bat) step++
+        if (OnboardingStep.entries[step] == OnboardingStep.OVERLAY && ovl) step++
         if (OnboardingStep.entries[step] == OnboardingStep.NFC && nfc) step++
     }
     LaunchedEffect(state.tags.size) { if (current == OnboardingStep.TAG && state.tags.isNotEmpty()) step++ }
@@ -101,7 +105,7 @@ fun OnboardingScreen(resumeTick: Int, modifier: Modifier = Modifier) {
                     OnboardingStep.WELCOME -> Page(Icons.Filled.Lock, "Willkommen",
                         "Diese App sperrt Apps, die dich ablenken. Entsperren geht nur, wenn du deinen NFC-Tag ans Handy hältst – " +
                             "leg ihn dorthin, wo du nicht ständig bist.\n\nDie Einrichtung dauert etwa 2 Minuten.") {
-                        Button(onClick = { step = firstOpenStep(acc, bat, nfc, hasApps).ordinal },
+                        Button(onClick = { step = firstOpenStep(acc, bat, nfc, hasApps, ovl).ordinal },
                             modifier = Modifier.fillMaxWidth().testTag("ob_start")) { Text("Los geht's") }
                         TextButton(onClick = { finish() }, modifier = Modifier.testTag("ob_skip")) { Text("Einrichtung überspringen") }
                     }
@@ -147,6 +151,16 @@ fun OnboardingScreen(resumeTick: Int, modifier: Modifier = Modifier) {
                             Button(onClick = { open(ctx, Permissions.batterySettings(ctx)) }, modifier = Modifier.fillMaxWidth()) { Text("Erlauben") }
                             if (isSamsung) Text("Samsung: zusätzlich Einstellungen → Akku → Hintergrund-Nutzungslimits → diese App NICHT in „Apps im Standby“.",
                                 style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = ::next) { Text("Später") }
+                        }
+                    }
+
+                    OnboardingStep.OVERLAY -> Page(Icons.Filled.Fullscreen, "Ganzen Bildschirm abdecken",
+                        "Damit die gesperrte App auch hinter der Navigationsleiste unten nicht durchscheint, " +
+                            "braucht die App die Erlaubnis „Über anderen Apps einblenden“. Optional – ohne sie funktioniert die Sperre trotzdem.") {
+                        if (ovl) Done("Erledigt") else {
+                            Button(onClick = { open(ctx, Permissions.overlaySettings(ctx)) }, modifier = Modifier.fillMaxWidth()) { Text("Erlauben") }
+                            Text("Dort: NFC Focus → „Über anderen Apps einblenden“ einschalten.", style = MaterialTheme.typography.bodySmall)
                             TextButton(onClick = ::next) { Text("Später") }
                         }
                     }
